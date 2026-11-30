@@ -237,10 +237,22 @@ export function can(userOrRole, permissionOrFeature, requiredScope = null) {
     case 'workspace_settings':
     case 'workspace-settings':
     case 'settings-workspace':
-    case 'settings-team':
-    case 'settings-ai':
     case 'billing_security_settings':
       return getRawPermissionValue(userOrRole, 'billing_security_settings') === 'Allowed';
+
+    // Settings > Team tab: visible to anyone who can manage workspace settings OR members
+    case 'settings-team':
+      return (
+        getRawPermissionValue(userOrRole, 'billing_security_settings') === 'Allowed' ||
+        getRawPermissionValue(userOrRole, 'invite_members') === 'Allowed'
+      );
+
+    // Settings > AI tab: visible to anyone who can manage workspace settings OR use AI tools
+    case 'settings-ai': {
+      if (getRawPermissionValue(userOrRole, 'billing_security_settings') === 'Allowed') return true;
+      const aiScope = getPermissionScope(userOrRole, 'ai_tools');
+      return aiScope !== 'NONE';
+    }
 
     case 'team':
       return (
@@ -320,8 +332,16 @@ export function canAccessRoute(path, userOrRole) {
     );
   }
 
-  if (cleanPath === '/settings/general' || cleanPath === '/settings/team' || cleanPath === '/settings/ai') {
+  if (cleanPath === '/settings/general') {
     return can(userOrRole, 'workspace_settings');
+  }
+
+  if (cleanPath === '/settings/team') {
+    return can(userOrRole, 'settings-team');
+  }
+
+  if (cleanPath === '/settings/ai') {
+    return can(userOrRole, 'settings-ai');
   }
 
   if (cleanPath === '/settings' || cleanPath === '/settings/profile' || cleanPath === '/settings/notifications') {

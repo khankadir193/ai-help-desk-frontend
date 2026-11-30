@@ -209,7 +209,9 @@ export const SECTIONS_CONFIG = {
         key: 'team',
         label: 'Team',
         path: '/settings/team',
-        permission: 'workspace_settings',
+        // Visible when the role can manage workspace settings OR can manage members.
+        // (A member-manager can see the routing + member-action cards; workspace_settings controls editing.)
+        predicate: (user) => can(user, 'workspace_settings') || can(user, 'member_management'),
       },
       {
         key: 'notifications',
@@ -221,7 +223,8 @@ export const SECTIONS_CONFIG = {
         key: 'ai',
         label: 'AI',
         path: '/settings/ai',
-        permission: 'workspace_settings',
+        // Visible when the role controls workspace AI config OR can use AI tools.
+        predicate: (user) => can(user, 'workspace_settings') || can(user, 'ai_tools'),
       },
     ],
   },

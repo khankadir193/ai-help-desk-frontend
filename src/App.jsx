@@ -251,7 +251,7 @@ export default function App() {
             <Route
               path="team"
               element={
-                <RoleGuard feature="workspace_settings">
+                <RoleGuard feature="settings-team">
                   <TeamSettingsPage />
                 </RoleGuard>
               }
@@ -260,7 +260,7 @@ export default function App() {
             <Route
               path="ai"
               element={
-                <RoleGuard feature="workspace_settings">
+                <RoleGuard feature="settings-ai">
                   <AiSettingsPage />
                 </RoleGuard>
               }
