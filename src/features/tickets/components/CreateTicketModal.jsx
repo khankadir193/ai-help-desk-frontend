@@ -4,13 +4,16 @@ import Modal from '../../../components/ui/Modal/Modal';
 import TicketForm from './TicketForm';
 import { useCreateTicket } from '../hooks/useTickets';
 import ticketService from '../services/ticketService';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 
 export default function CreateTicketModal({ isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const createMutation = useCreateTicket();
   const [isDirty, setIsDirty] = useState(false);
 
-  if (!isOpen) return null;
+  if (!isOpen || !can(user, 'ticket_creation')) return null;
 
   const handleRequestClose = () => {
     if (isDirty) {

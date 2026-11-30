@@ -48,16 +48,15 @@ export default function KbOverviewPage() {
           title="Knowledge Base"
           subtitle="Trusted answers for your customers and support team."
           actions={
-            <button
-              type="button"
-              className="kb-primary-btn"
-              onClick={() => navigate('/knowledge-base/articles/new')}
-              disabled={!canAuthor}
-              title={canAuthor ? undefined : 'Not available for your role'}
-              aria-disabled={!canAuthor}
-            >
-              Create article
-            </button>
+            canAuthor ? (
+              <button
+                type="button"
+                className="kb-primary-btn"
+                onClick={() => navigate('/knowledge-base/articles/new')}
+              >
+                Create article
+              </button>
+            ) : null
           }
         />
 

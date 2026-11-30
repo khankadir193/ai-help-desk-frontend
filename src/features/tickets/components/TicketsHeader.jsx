@@ -21,8 +21,11 @@ export default function TicketsHeader({
   canExport = true,
   onExportCsv,
   isExporting = false,
+  isCustomer = false,
 }) {
-  const heading = HEADINGS[activeTab] || HEADINGS.all;
+  const heading = isCustomer
+    ? { title: 'My tickets', subtitle: 'Track and review your submitted support requests.' }
+    : (HEADINGS[activeTab] || HEADINGS.all);
 
   return (
     <div className="tickets-header">

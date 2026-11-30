@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import useRolesMatrix from '../hooks/useRolesMatrix';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { canOpenPath } from '../../../config/sections';
 import { isForbiddenError } from '../../../utils/errorHandler';
 import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import Modal from '../../../components/ui/Modal/Modal';
@@ -14,7 +15,8 @@ import './RolesPermissionsPage.css';
 export default function RolesPermissionsPage() {
   const { setHeaderProps } = useOutletContext();
   const navigate = useNavigate();
-  const { role: userRole } = useAuth();
+  const { role: userRole, user } = useAuth();
+  const canViewMembers = canOpenPath('/team', user || userRole);
 
   const {
     roles,
@@ -46,7 +48,7 @@ export default function RolesPermissionsPage() {
     setHeaderProps({
       title: 'Roles & permissions',
       subtext: 'Understand what each role can access across your workspace.',
-      actions: (
+      actions: canViewMembers ? (
         <button
           type="button"
           className="roles-btn-back"
@@ -54,9 +56,9 @@ export default function RolesPermissionsPage() {
         >
           Back to members
         </button>
-      ),
+      ) : null,
     });
-  }, [setHeaderProps, navigate]);
+  }, [setHeaderProps, navigate, canViewMembers]);
 
   // Toast auto-dismiss
   useEffect(() => {

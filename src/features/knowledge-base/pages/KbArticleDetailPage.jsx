@@ -100,16 +100,15 @@ export default function KbArticleDetailPage() {
             >
               {copySuccess ? 'Copied!' : 'Copy link'}
             </button>
-            <button
-              type="button"
-              className="kb-primary-btn"
-              onClick={() => navigate(`/knowledge-base/articles/${article.article_id || article.id}/edit`)}
-              disabled={!canEditArticle}
-              title={canEditArticle ? undefined : 'Not available for your role'}
-              aria-disabled={!canEditArticle}
-            >
-              Edit article
-            </button>
+            {canEditArticle && (
+              <button
+                type="button"
+                className="kb-primary-btn"
+                onClick={() => navigate(`/knowledge-base/articles/${article.article_id || article.id}/edit`)}
+              >
+                Edit article
+              </button>
+            )}
           </>
         }
       />

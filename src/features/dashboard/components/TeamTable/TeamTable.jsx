@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import Avatar from '../../../../components/Avatar/Avatar';
 import getInitials from '../../utils/initials';
 import { formatDuration } from '../../utils/formatters';
+import { useAuth } from '../../../auth/hooks/useAuth';
+import { can } from '../../../../lib/accessControl';
 import './TeamTable.css';
 
 /**
@@ -22,12 +24,14 @@ export default function TeamTable({
   isLoading = false,
 }) {
   const navigate = useNavigate();
+  const { user, role } = useAuth();
+  const canReports = can(user || role, 'reports_analytics');
 
   return (
     <div className="team-card">
       <div className="team-card__header">
         <h3 className="team-card__title">{title}</h3>
-        {data && data.length > 0 && (
+        {data && data.length > 0 && canReports && (
           <button
             type="button"
             className="team-card__full-report-btn"

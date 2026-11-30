@@ -17,6 +17,8 @@ import {
 } from '../hooks/useTickets';
 import { useBulkSelection } from '../hooks/useBulkSelection';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
+import { getAccessiblePages } from '../../../config/sections';
 import { useCategories } from '../../categories/hooks/useCategories';
 import ticketService from '../services/ticketService';
 import { downloadCsvFile } from '../utils/csvHelpers';
@@ -25,14 +27,40 @@ import './TicketsListPage.css';
 
 export default function TicketsListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
 
   const isCustomer = role === 'CUSTOMER';
   const isAdmin = role === 'ADMIN';
   const isStaff = role === 'ADMIN' || role === 'AGENT';
 
-  // Read state from URL search params
-  const tab = searchParams.get('tab') || 'all';
+  const accessiblePages = useMemo(
+    () => getAccessiblePages('tickets', user || role),
+    [user, role]
+  );
+  const accessibleTabs = useMemo(
+    () => accessiblePages.map((p) => p.tab || p.key),
+    [accessiblePages]
+  );
+  const defaultTab = accessibleTabs[0] || 'mine';
+
+  // Read state from URL search params & resolve accessible tab
+  const rawTab = searchParams.get('tab');
+  const isAccessible = rawTab ? accessibleTabs.includes(rawTab) : accessibleTabs.includes('all');
+  const tab = isAccessible ? (rawTab || 'all') : defaultTab;
+
+  useEffect(() => {
+    if (rawTab && !accessibleTabs.includes(rawTab)) {
+      setSearchParams((prev) => {
+        const updated = new URLSearchParams(prev);
+        if (defaultTab === 'all') {
+          updated.delete('tab');
+        } else {
+          updated.set('tab', defaultTab);
+        }
+        return updated;
+      }, { replace: true });
+    }
+  }, [rawTab, accessibleTabs, defaultTab, setSearchParams]);
   const q = searchParams.get('q') || '';
   const statusParam = searchParams.get('status');
   const status = useMemo(() => (statusParam ? statusParam.split(',').filter(Boolean) : []), [statusParam]);
@@ -253,9 +281,10 @@ export default function TicketsListPage() {
       {/* Header */}
       <TicketsHeader
         activeTab={tab}
-        canExport={isStaff}
+        canExport={isStaff && !isCustomer}
         onExportCsv={handleExportCsv}
         isExporting={isExporting}
+        isCustomer={isCustomer}
       />
 
       {/* Navigation Tabs */}
@@ -264,9 +293,8 @@ export default function TicketsListPage() {
         counts={counts}
         onTabChange={(newTab) => {
           clearSelection();
-          updateQuery({ tab: newTab, page: 1 });
+          updateQuery({ tab: newTab === 'all' ? undefined : newTab, page: 1 });
         }}
-        isCustomer={isCustomer}
       />
 
       {/* Filters Row */}
@@ -336,7 +364,7 @@ export default function TicketsListPage() {
         isFiltered={Boolean(q || status.length || priority.length || agent || category.length || dateRange !== 'last_7_days')}
         onClearFilters={handleClearAllFilters}
         onCreateTicket={() => setIsCreateModalOpen(true)}
-        canCreate={true}
+        canCreate={can(user, 'ticket_creation')}
         isStaff={isStaff}
         sort={sort}
         order={order}

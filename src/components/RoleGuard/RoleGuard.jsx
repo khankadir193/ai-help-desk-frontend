@@ -1,35 +1,76 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
-import { canAccess, getFeatureLabel } from '../../lib/accessControl';
+import { can, canAccessRoute, getFeatureLabel } from '../../lib/accessControl';
+import {
+  canOpenPath,
+  getDefaultPage,
+  getSectionForPath,
+} from '../../config/sections';
 import AccessDenied from '../AccessDenied/AccessDenied';
 
 /**
- * RoleGuard — route-level permission gate.
+ * RoleGuard — permission and section-aware route gate.
  *
- * Renders its children (or an <Outlet /> when used as a layout route) only
- * when the signed-in role may access `feature` according to the shared
- * access-control matrix (src/lib/accessControl.js), which mirrors the
- * backend's authorize() rules. A denied user sees the shared AccessDenied
- * screen immediately — no data fetch, no loader flash.
+ * Verifies that the authenticated user has permission to open the route.
+ * When a user attempts to directly open a forbidden sub-page within an
+ * accessible section (e.g. an Agent opening /settings/general or /team/members/invite),
+ * this guard immediately redirects (replace: true) to the section's first accessible
+ * sub-page without flashing the AccessDenied screen or making unauthorized API calls.
  *
- * Usage:
- *   <Route index element={<RoleGuard feature="team"><TeamMembersPage /></RoleGuard>} />
- *   — or as a layout route —
- *   <Route element={<RoleGuard feature="reports" />}> ... </Route>
- *
- * Note: this is a convenience gate only. The backend still enforces every
- * permission and keeps returning 403.
+ * AccessDenied is presented only when the user's role has zero accessible pages
+ * in the entire section or when no fallback page exists.
  */
-export default function RoleGuard({ feature, children }) {
-  const { role, user } = useAuth();
+export default function RoleGuard({ feature, permission, route, children }) {
+  const { role, user, isLoading } = useAuth();
+  const location = useLocation();
 
-  if (canAccess(user || role, feature)) {
+  // Polished skeleton/blank while initial session restores so nothing flashes
+  if (isLoading) {
+    return null;
+  }
+
+  const actor = user || role;
+  const targetRoute = route || (location.pathname + location.search);
+  const cleanPathname = location.pathname.replace(/\/+$/, '') || '/';
+
+  const isAllowed = (() => {
+    // If explicit permission prop provided
+    if (permission) {
+      if (!can(actor, permission)) return false;
+    }
+    // If explicit feature prop provided
+    if (feature) {
+      if (!can(actor, feature)) return false;
+    }
+    // Check against central canOpenPath
+    if (!canOpenPath(targetRoute, actor)) {
+      return false;
+    }
+    return canAccessRoute(cleanPathname, actor);
+  })();
+
+  if (isAllowed) {
     return children ?? <Outlet />;
   }
 
+  // If forbidden, attempt automatic redirect to the section's default accessible page
+  const sectionKey = getSectionForPath(cleanPathname);
+  if (sectionKey) {
+    const defaultPage = getDefaultPage(sectionKey, actor);
+    if (defaultPage) {
+      const defaultClean = defaultPage.split('?')[0].replace(/\/+$/, '') || '/';
+      // Ensure we don't redirect to the same page that was just denied
+      if (defaultClean !== cleanPathname && defaultPage !== targetRoute) {
+        return <Navigate to={defaultPage} replace />;
+      }
+    }
+  }
+
+  const labelKey = feature || permission || 'this page';
+
   return (
     <AccessDenied
-      featureName={getFeatureLabel(feature)}
+      featureName={getFeatureLabel(labelKey)}
       role={role}
     />
   );

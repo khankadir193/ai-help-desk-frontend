@@ -8,6 +8,7 @@ import ManageTeamCard from '../components/ManageTeamCard';
 import useTeamSettings from '../hooks/useTeamSettings';
 import useSettingsForm from '../hooks/useSettingsForm';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 import {
   TICKET_PRIORITIES,
   ASSIGNMENT_METHODS,
@@ -208,14 +209,16 @@ export default function TeamSettingsPage() {
 
           <div className="settings-divider" />
 
-          <div className="team-settings__link-row">
-            <span className="settings-muted-note">
-              Review role access in member administration.
-            </span>
-            <Link to="/team/roles" className="settings-link">
-              Roles & permissions
-            </Link>
-          </div>
+          {can(user, 'roles_permissions') && (
+            <div className="team-settings__link-row">
+              <span className="settings-muted-note">
+                Review role access in member administration.
+              </span>
+              <Link to="/team/roles" className="settings-link">
+                Roles & permissions
+              </Link>
+            </div>
+          )}
         </SettingsCard>
       </div>
 

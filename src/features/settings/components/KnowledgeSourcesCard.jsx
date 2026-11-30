@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
 import SettingsCard from './SettingsCard';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 import { formatSyncTime } from '../utils/settingsFormatters';
 import './KnowledgeSourcesCard.css';
 
 export default function KnowledgeSourcesCard({ knowledgeSources }) {
+  const { user } = useAuth();
   const articleCount = knowledgeSources?.article_count ?? 48;
   const lastSynced = formatSyncTime(knowledgeSources?.last_synced_at);
 
@@ -25,9 +28,11 @@ export default function KnowledgeSourcesCard({ knowledgeSources }) {
         <span className="settings-muted-note">
           Draft articles and private notes are excluded.
         </span>
-        <Link to="/knowledge-base" className="settings-link">
-          Manage sources
-        </Link>
+        {can(user, 'knowledge_base') && (
+          <Link to="/knowledge-base" className="settings-link">
+            Manage sources
+          </Link>
+        )}
       </div>
     </SettingsCard>
   );

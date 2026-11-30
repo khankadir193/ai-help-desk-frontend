@@ -123,9 +123,11 @@ export default function TicketsTable({
               <th scope="col" className="tickets-table__th tickets-table__th--status">
                 Status
               </th>
-              <th scope="col" className="tickets-table__th tickets-table__th--agent">
-                Assigned agent
-              </th>
+              {isStaff && (
+                <th scope="col" className="tickets-table__th tickets-table__th--agent">
+                  Assigned agent
+                </th>
+              )}
               <th scope="col" className="tickets-table__th tickets-table__th--category">
                 Category
               </th>
@@ -148,19 +150,19 @@ export default function TicketsTable({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={isStaff ? 10 : 9} className="tickets-table__state-cell">
+                <td colSpan={isStaff ? 10 : 8} className="tickets-table__state-cell">
                   <TicketsSkeleton rowCount={9} />
                 </td>
               </tr>
             ) : isError ? (
               <tr>
-                <td colSpan={isStaff ? 10 : 9} className="tickets-table__state-cell">
+                <td colSpan={isStaff ? 10 : 8} className="tickets-table__state-cell">
                   <TicketsErrorState onRetry={onRetry} />
                 </td>
               </tr>
             ) : tickets.length === 0 ? (
               <tr>
-                <td colSpan={isStaff ? 10 : 9} className="tickets-table__state-cell">
+                <td colSpan={isStaff ? 10 : 8} className="tickets-table__state-cell">
                   <TicketsEmptyState
                     isFiltered={isFiltered}
                     onClearFilters={onClearFilters}
@@ -177,6 +179,7 @@ export default function TicketsTable({
                   isSelected={isSelected(ticket.id)}
                   onToggleSelect={onToggleSelect}
                   isStaff={isStaff}
+                  showAgentColumn={isStaff}
                 />
               ))
             )}

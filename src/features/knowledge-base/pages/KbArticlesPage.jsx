@@ -91,16 +91,15 @@ export default function KbArticlesPage() {
               >
                 {isExporting && <ButtonSpinner label="Exporting articles" />} Export
               </button>
-              <button
-                type="button"
-                className="kb-primary-btn"
-                onClick={() => navigate('/knowledge-base/articles/new')}
-                disabled={!canAuthor}
-                title={canAuthor ? undefined : 'Not available for your role'}
-                aria-disabled={!canAuthor}
-              >
-                Create article
-              </button>
+              {canAuthor && (
+                <button
+                  type="button"
+                  className="kb-primary-btn"
+                  onClick={() => navigate('/knowledge-base/articles/new')}
+                >
+                  Create article
+                </button>
+              )}
             </>
           }
         />

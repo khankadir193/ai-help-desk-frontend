@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import Icon from '../Icon/Icon';
 import Avatar from '../Avatar/Avatar';
 import { navigationSections } from '../../data/navigationData';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useTickets } from '../../features/tickets/hooks/useTickets';
 import { canAccess, getRoleLabel } from '../../lib/accessControl';
+import { getDefaultPage, getAccessiblePages, isSectionActive } from '../../config/sections';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import './Sidebar.css';
 
@@ -15,6 +16,7 @@ export default function Sidebar({
   isMobileOpen,
   onCloseMobile,
 }) {
+  const location = useLocation();
   const { user, signOut } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -88,57 +90,76 @@ export default function Sidebar({
 
         {/* Navigation Sections */}
         <nav className="sidebar__nav" aria-label="Main Navigation">
-          {navigationSections.map((section) => (
-            <div key={section.title} className="sidebar__section">
-              {!collapsed && (
-                <div className="sidebar__section-title">{section.title}</div>
-              )}
-              {collapsed && (
-                <div className="sidebar__section-divider" aria-hidden="true" />
-              )}
+          {navigationSections
+            .map((section) => {
+              const visibleItems = section.items
+                .map((item) => {
+                  const defaultPath = getDefaultPage(item.id, user);
+                  const accessiblePages = getAccessiblePages(item.id, user);
+                  const isMultiPage = ['team', 'settings', 'knowledge-base', 'tickets'].includes(item.id);
 
-              <ul className="sidebar__list">
-                {section.items.map((item) => {
-                  // Role-restricted features render muted with a lock and a
-                  // tooltip instead of a navigable link. The access rules come
-                  // from the shared matrix (src/lib/accessControl.js), which
-                  // mirrors the backend's authorize() rules; a direct URL
-                  // visit is still blocked by RoleGuard and shows AccessDenied.
-                  const isAccessible = canAccess(user, item.feature);
+                  if (isMultiPage) {
+                    if (accessiblePages.length === 0 || !defaultPath) return null;
+                    return { ...item, path: defaultPath };
+                  }
 
-                  const badgeValue = item.id === 'tickets' ? (dynamicTicketsCount ?? item.badge) : item.badge;
+                  if (!canAccess(user, item.feature)) return null;
+                  return { ...item, path: defaultPath || item.path };
+                })
+                .filter(Boolean);
 
-                  return (
-                    <li key={item.id} className="sidebar__item">
-                      {isAccessible ? (
+              return {
+                ...section,
+                items: visibleItems,
+              };
+            })
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
+              <div key={section.title} className="sidebar__section">
+                {!collapsed && (
+                  <div className="sidebar__section-title">{section.title}</div>
+                )}
+                {collapsed && (
+                  <div className="sidebar__section-divider" aria-hidden="true" />
+                )}
+
+                <ul className="sidebar__list">
+                  {section.items.map((item) => {
+                    const badgeValue = item.id === 'tickets' ? (dynamicTicketsCount ?? item.badge) : item.badge;
+                    const isItemActive = isSectionActive(item.id, location.pathname);
+
+                    return (
+                      <li key={item.id} className="sidebar__item">
                         <NavLink
                           to={item.path}
-                          end={item.path === '/'}
+                          end={item.id === 'dashboard'}
                           aria-label={item.label}
                           className={({ isActive }) =>
-                            `sidebar__link ${isActive ? 'sidebar__link--active' : ''}`
+                            `sidebar__link ${isItemActive || isActive ? 'sidebar__link--active' : ''}`
                           }
                           onClick={() => {
                             if (isMobileOpen && onCloseMobile) onCloseMobile();
                           }}
                         >
-                          {({ isActive }) => (
-                            <>
-                              <div className="sidebar__link-icon">
-                                <Icon
-                                  name={item.icon}
-                                  size={18}
-                                  strokeWidth={isActive ? 2 : 1.75}
-                                />
-                              </div>
+                          {({ isActive }) => {
+                            const active = isItemActive || isActive;
+                            return (
+                              <>
+                                <div className="sidebar__link-icon">
+                                  <Icon
+                                    name={item.icon}
+                                    size={18}
+                                    strokeWidth={active ? 2 : 1.75}
+                                  />
+                                </div>
 
-                              {!collapsed && (
-                                <span className="sidebar__link-label">{item.label}</span>
-                              )}
+                                {!collapsed && (
+                                  <span className="sidebar__link-label">{item.label}</span>
+                                )}
 
-                              {!collapsed && Boolean(badgeValue) && (
-                                <span className="sidebar__badge">{badgeValue}</span>
-                              )}
+                                {!collapsed && Boolean(badgeValue) && (
+                                  <span className="sidebar__badge">{badgeValue}</span>
+                                )}
 
                               {/* Collapsed Tooltip */}
                               {collapsed && (
@@ -148,42 +169,15 @@ export default function Sidebar({
                                 </span>
                               )}
                             </>
-                          )}
-                        </NavLink>
-                      ) : (
-                        <div
-                          className="sidebar__link sidebar__link--locked"
-                          aria-disabled="true"
-                          title="Not available for your role"
-                        >
-                          <div className="sidebar__link-icon">
-                            <Icon name={item.icon} size={18} strokeWidth={1.75} />
-                          </div>
-
-                          {!collapsed && (
-                            <span className="sidebar__link-label">{item.label}</span>
-                          )}
-
-                          {!collapsed && (
-                            <span className="sidebar__lock-badge" aria-hidden="true">
-                              <Icon name="lock" size={12} strokeWidth={2} />
-                            </span>
-                          )}
-
-                          {/* Collapsed Tooltip (same mechanism as regular items) */}
-                          {collapsed && (
-                            <span className="sidebar__tooltip" role="tooltip">
-                              {item.label} — not available for your role
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+                          );
+                        }}
+                      </NavLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
         </nav>
 
         {/* Sidebar Footer / User Profile */}

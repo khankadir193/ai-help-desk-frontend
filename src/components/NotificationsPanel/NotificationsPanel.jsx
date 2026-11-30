@@ -1,5 +1,7 @@
 import { useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../features/auth/hooks/useAuth';
+import { canOpenPath } from '../../config/sections';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import Spinner from '../feedback/Spinner/Spinner';
 import timeAgo from '../../utils/relativeTime';
@@ -19,6 +21,7 @@ export default function NotificationsPanel({
 }) {
   const panelRef = useRef(null);
   const navigate = useNavigate();
+  const { user, role } = useAuth();
 
   useClickOutside(panelRef, () => {
     if (isOpen) onClose();
@@ -42,7 +45,7 @@ export default function NotificationsPanel({
     if (isUnread && onMarkAsRead) {
       onMarkAsRead(item.id);
     }
-    if (item.ticket_id) {
+    if (item.ticket_id && canOpenPath('/tickets', user || role)) {
       onClose();
       navigate(`/tickets/${item.ticket_id}`);
     }

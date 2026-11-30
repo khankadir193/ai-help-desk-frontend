@@ -103,16 +103,15 @@ export default function KbCategoriesPage() {
           title="Categories"
           subtitle={`Organize ${totalArticles || 60} articles into clear, discoverable topics.`}
           actions={
-            <button
-              type="button"
-              className="kb-primary-btn"
-              onClick={handleStartCreate}
-              disabled={!canManageCategories}
-              title={canManageCategories ? undefined : 'Not available for your role'}
-              aria-disabled={!canManageCategories}
-            >
-              Create category
-            </button>
+            canManageCategories ? (
+              <button
+                type="button"
+                className="kb-primary-btn"
+                onClick={handleStartCreate}
+              >
+                Create category
+              </button>
+            ) : null
           }
         />
 

@@ -108,7 +108,6 @@ export default function CategoryDetailsForm({
               if (error) setError('');
             }}
             disabled={readOnly}
-            title={readOnly ? 'Not available for your role' : undefined}
             aria-required="true"
             aria-invalid={Boolean(error)}
           />
@@ -129,7 +128,6 @@ export default function CategoryDetailsForm({
             value={formData.description}
             onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
             disabled={readOnly}
-            title={readOnly ? 'Not available for your role' : undefined}
           />
           <span className="kb-cat-field__helper">Shown in the help center category card.</span>
         </div>
@@ -146,7 +144,6 @@ export default function CategoryDetailsForm({
               value={formData.owner_id}
               onChange={(e) => setFormData((prev) => ({ ...prev, owner_id: e.target.value }))}
               disabled={readOnly}
-              title={readOnly ? 'Not available for your role' : undefined}
             >
               <option value="">Select owner...</option>
               {authors.map((a) => (
@@ -177,63 +174,60 @@ export default function CategoryDetailsForm({
               </span>
             </div>
 
-            {/* Move up / Move down buttons */}
-            <div className="kb-cat-reorder-row">
-              <button
-                type="button"
-                className="kb-cat-reorder-btn"
-                onClick={onMoveUp}
-                disabled={isFirst || isReordering || readOnly}
-                title={readOnly ? 'Not available for your role' : undefined}
-                aria-label="Move category up"
-              >
-                {isReordering && <ButtonSpinner label="Saving order" />}
-                Move up
-              </button>
-              <button
-                type="button"
-                className="kb-cat-reorder-btn"
-                onClick={onMoveDown}
-                disabled={isLast || isReordering || readOnly}
-                title={readOnly ? 'Not available for your role' : undefined}
-                aria-label="Move category down"
-              >
-                {isReordering && <ButtonSpinner label="Saving order" />}
-                Move down
-              </button>
-            </div>
+            {/* Move up / Move down buttons (Staff authoring only) */}
+            {!readOnly && (
+              <div className="kb-cat-reorder-row">
+                <button
+                  type="button"
+                  className="kb-cat-reorder-btn"
+                  onClick={onMoveUp}
+                  disabled={isFirst || isReordering}
+                  aria-label="Move category up"
+                >
+                  {isReordering && <ButtonSpinner label="Saving order" />}
+                  Move up
+                </button>
+                <button
+                  type="button"
+                  className="kb-cat-reorder-btn"
+                  onClick={onMoveDown}
+                  disabled={isLast || isReordering}
+                  aria-label="Move category down"
+                >
+                  {isReordering && <ButtonSpinner label="Saving order" />}
+                  Move down
+                </button>
+              </div>
+            )}
 
             {/* Delete notice */}
-            <p className="kb-cat-delete-note">
-              To delete this category, move its articles to another category first.
-            </p>
+            {!readOnly && (
+              <p className="kb-cat-delete-note">
+                To delete this category, move its articles to another category first.
+              </p>
+            )}
           </>
         )}
 
-        {/* Actions Row */}
-        <div className="kb-cat-actions-row">
-          <button
-            type="button"
-            className="kb-cat-btn kb-cat-btn--secondary"
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="kb-cat-btn kb-cat-btn--primary"
-            disabled={isSaving || readOnly}
-            title={readOnly ? 'Not available for your role' : undefined}
-          >
-            {isSaving && <ButtonSpinner label="Saving category" />}
-            {isCreate ? 'Create category' : 'Save changes'}
-          </button>
-        </div>
-
-        {readOnly && (
-          <p className="kb-cat-readonly-note" role="status">
-            Category management is available to Support Agents and Admins.
-          </p>
+        {/* Actions Row (Hidden if readOnly) */}
+        {!readOnly && (
+          <div className="kb-cat-actions-row">
+            <button
+              type="button"
+              className="kb-cat-btn kb-cat-btn--secondary"
+              onClick={onCancel}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="kb-cat-btn kb-cat-btn--primary"
+              disabled={isSaving}
+            >
+              {isSaving && <ButtonSpinner label="Saving category" />}
+              {isCreate ? 'Create category' : 'Save changes'}
+            </button>
+          </div>
         )}
       </form>
     </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTicket } from '../hooks/useTickets';
+import { useTicketPermissions } from '../hooks/useTicketPermissions';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { formatTicketId } from '../utils/ticketFormatters';
 import TicketContextCard from '../components/TicketContextCard';
@@ -32,6 +33,7 @@ export default function TicketDetailPage() {
   const isStaff = role === 'AGENT' || role === 'ADMIN';
 
   const { data: ticket, isLoading, isError, error } = useTicket(id);
+  const ticketPermissions = useTicketPermissions(ticket);
   const [draftToUse, setDraftToUse] = useState('');
 
   if (isLoading) {
@@ -85,7 +87,7 @@ export default function TicketDetailPage() {
         </div>
 
         <div className={styles.headerRight}>
-          {isStaff && (
+          {ticketPermissions.canEdit && (
             <Link
               to={`/tickets/${ticket.id}/edit`}
               className={styles.editButton}
@@ -102,8 +104,8 @@ export default function TicketDetailPage() {
         <aside className={styles.leftColumn}>
           <TicketContextCard ticket={ticket} />
 
-          {/* AI Assistance and AI Reply Draft are for Staff only */}
-          {isStaff && (
+          {/* AI Assistance and AI Reply Draft strictly follow ai_tools permission */}
+          {ticketPermissions.canViewAi && (
             <>
               <AiAssistancePanel ticket={ticket} />
               <AiReplyDraft

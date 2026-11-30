@@ -29,11 +29,54 @@ import LoginPage from './features/auth/pages/LoginPage';
 import RegisterPage from './features/auth/pages/RegisterPage';
 import AppLoader from './components/feedback/AppLoader/AppLoader';
 import RoleGuard from './components/RoleGuard/RoleGuard';
+import AccessDenied from './components/AccessDenied/AccessDenied';
 import { useAuth } from './features/auth/hooks/useAuth';
+import { getHomeRoute } from './lib/accessControl';
+import { getDefaultPage, canOpenPath } from './config/sections';
 import './App.css';
 
+function SettingsIndexRedirect() {
+  const { user, role } = useAuth();
+  const defaultPage = getDefaultPage('settings', user || role) || '/settings/profile';
+  return <Navigate to={defaultPage} replace />;
+}
+
+function SettingsCatchAllRedirect() {
+  const { user, role } = useAuth();
+  const defaultPage = getDefaultPage('settings', user || role) || '/settings/profile';
+  return <Navigate to={defaultPage} replace />;
+}
+
+function TeamIndexRedirect() {
+  const { user, role } = useAuth();
+  const actor = user || role;
+  const canMembers = canOpenPath('/team', actor);
+  if (canMembers) {
+    return <TeamMembersPage />;
+  }
+  const defaultPage = getDefaultPage('team', actor);
+  if (defaultPage && defaultPage !== '/team') {
+    return <Navigate to={defaultPage} replace />;
+  }
+  return <AccessDenied featureName="team members" role={role} />;
+}
+
+function TeamCatchAllRedirect() {
+  const { user, role } = useAuth();
+  const defaultPage = getDefaultPage('team', user || role) || '/team';
+  return <Navigate to={defaultPage} replace />;
+}
+
+function CategoriesRedirect() {
+  const { user, role } = useAuth();
+  const target = canOpenPath('/knowledge-base/categories', user || role)
+    ? '/knowledge-base/categories'
+    : (getDefaultPage('knowledge-base', user || role) || '/knowledge-base');
+  return <Navigate to={target} replace />;
+}
+
 export default function App() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   // Polished global app loader while restoring auth session on initial load or refresh
   if (isLoading) {
@@ -53,16 +96,44 @@ export default function App() {
       {/* Protected Dashboard and Workspace Routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/categories" element={<Navigate to="/knowledge-base/categories" replace />} />
-          <Route path="/tickets" element={<TicketsPage />} />
-          <Route path="/tickets/new" element={<TicketFormPage mode="create" />} />
-          <Route path="/tickets/:id/edit" element={<TicketFormPage mode="edit" />} />
+          <Route
+            path="/"
+            element={
+              <RoleGuard feature="dashboard">
+                <DashboardPage />
+              </RoleGuard>
+            }
+          />
+          <Route path="/categories" element={<CategoriesRedirect />} />
+          <Route
+            path="/tickets"
+            element={
+              <RoleGuard feature="tickets">
+                <TicketsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/tickets/new"
+            element={
+              <RoleGuard feature="ticket_creation">
+                <TicketFormPage mode="create" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/tickets/:id/edit"
+            element={
+              <RoleGuard feature="ticket_edit">
+                <TicketFormPage mode="edit" />
+              </RoleGuard>
+            }
+          />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
           <Route
             path="/ai-assistant"
             element={
-              <RoleGuard feature="ai-assistant">
+              <RoleGuard feature="ai_tools">
                 <AiAssistantPage />
               </RoleGuard>
             }
@@ -70,18 +141,35 @@ export default function App() {
           <Route
             path="/ai-assistant/:ticketId"
             element={
-              <RoleGuard feature="ai-assistant">
+              <RoleGuard feature="ai_tools">
                 <AiAssistantPage />
               </RoleGuard>
             }
           />
-          <Route path="/knowledge-base" element={<KbOverviewPage />} />
-          <Route path="/knowledge-base/articles" element={<KbArticlesPage />} />
-          <Route path="/knowledge-base/categories" element={<KbCategoriesPage />} />
-          {/* KB reads are open to all roles, but article authoring is
-              AGENT/ADMIN only (backend authorize("ADMIN", "AGENT")) — the
-              editor routes are guarded so denied roles never reach the form
-              (whose autosave would silently 403). */}
+          <Route
+            path="/knowledge-base"
+            element={
+              <RoleGuard feature="knowledge_base">
+                <KbOverviewPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/knowledge-base/articles"
+            element={
+              <RoleGuard feature="knowledge_base">
+                <KbArticlesPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/knowledge-base/categories"
+            element={
+              <RoleGuard feature="kb-editor">
+                <KbCategoriesPage />
+              </RoleGuard>
+            }
+          />
           <Route
             path="/knowledge-base/articles/new"
             element={
@@ -98,31 +186,35 @@ export default function App() {
               </RoleGuard>
             }
           />
-          <Route path="/knowledge-base/articles/:id" element={<KbArticleDetailPage />} />
-          {/* RoleGuard mirrors the backend's authorize() rules (see
-              src/lib/accessControl.js): denied roles see the shared
-              AccessDenied screen with no data fetch and no loader flash. */}
+          <Route
+            path="/knowledge-base/articles/:id"
+            element={
+              <RoleGuard feature="knowledge_base">
+                <KbArticleDetailPage />
+              </RoleGuard>
+            }
+          />
           <Route
             path="/reports"
             element={
-              <RoleGuard feature="reports">
+              <RoleGuard feature="reports_analytics">
                 <ReportsPage />
               </RoleGuard>
             }
           />
-          <Route path="/team" element={<TeamLayout />}>
-            <Route
-              index
-              element={
-                <RoleGuard feature="team">
-                  <TeamMembersPage />
-                </RoleGuard>
-              }
-            />
+          <Route
+            path="/team"
+            element={
+              <RoleGuard feature="team">
+                <TeamLayout />
+              </RoleGuard>
+            }
+          >
+            <Route index element={<TeamIndexRedirect />} />
             <Route
               path="performance"
               element={
-                <RoleGuard feature="team">
+                <RoleGuard feature="reports_analytics">
                   <TeamPerformancePage />
                 </RoleGuard>
               }
@@ -130,43 +222,58 @@ export default function App() {
             <Route
               path="roles"
               element={
-                <RoleGuard feature="team">
+                <RoleGuard feature="roles_permissions">
                   <RolesPermissionsPage />
                 </RoleGuard>
               }
             />
-            {/* Invite keeps its own canInvite() gate (teamPermissions.js):
-                AGENT is allowed to VIEW team but only ADMIN
-                may invite, so this page needs a narrower rule than /team. */}
-            <Route path="members/invite" element={<InviteMemberPage />} />
-            <Route path="*" element={<Navigate to="/team" replace />} />
+            <Route
+              path="members/invite"
+              element={
+                <RoleGuard feature="member_management">
+                  <InviteMemberPage />
+                </RoleGuard>
+              }
+            />
+            <Route path="*" element={<TeamCatchAllRedirect />} />
           </Route>
-          {/* Settings: every authenticated role may view settings (GETs are
-              open); admin-only saves are already disabled inside the pages.
-              The guard documents the rule and is a no-op today. */}
-          <Route
-            path="/settings"
-            element={
-              <RoleGuard feature="settings">
-                <SettingsLayout />
-              </RoleGuard>
-            }
-          >
-            <Route index element={<Navigate to="/settings/general" replace />} />
-            <Route path="general" element={<GeneralSettingsPage />} />
+          <Route path="/settings" element={<SettingsLayout />}>
+            <Route index element={<SettingsIndexRedirect />} />
+            <Route
+              path="general"
+              element={
+                <RoleGuard feature="workspace_settings">
+                  <GeneralSettingsPage />
+                </RoleGuard>
+              }
+            />
             <Route path="profile" element={<ProfileSettingsPage />} />
-            <Route path="team" element={<TeamSettingsPage />} />
+            <Route
+              path="team"
+              element={
+                <RoleGuard feature="workspace_settings">
+                  <TeamSettingsPage />
+                </RoleGuard>
+              }
+            />
             <Route path="notifications" element={<NotificationsSettingsPage />} />
-            <Route path="ai" element={<AiSettingsPage />} />
-            <Route path="*" element={<Navigate to="/settings/general" replace />} />
+            <Route
+              path="ai"
+              element={
+                <RoleGuard feature="workspace_settings">
+                  <AiSettingsPage />
+                </RoleGuard>
+              }
+            />
+            <Route path="*" element={<SettingsCatchAllRedirect />} />
           </Route>
         </Route>
       </Route>
 
-      {/* Catch-all: redirects to / if authenticated, otherwise to /signin */}
+      {/* Catch-all: redirects to home route if authenticated, otherwise to /signin */}
       <Route
         path="*"
-        element={<Navigate to={isAuthenticated ? '/' : '/signin'} replace />}
+        element={<Navigate to={isAuthenticated ? getHomeRoute(user) : '/signin'} replace />}
       />
     </Routes>
   );

@@ -1,19 +1,22 @@
 import { NavLink, useLocation } from 'react-router-dom';
+import { useAuth } from '../../../auth/hooks/useAuth';
+import { getAccessiblePages } from '../../../../config/sections';
 import './KbTabs.css';
-
-const TABS = [
-  { id: 'overview', label: 'Overview', path: '/knowledge-base' },
-  { id: 'articles', label: 'All articles', path: '/knowledge-base/articles' },
-  { id: 'categories', label: 'Categories', path: '/knowledge-base/categories' },
-];
 
 export default function KbTabs() {
   const location = useLocation();
+  const { user, role } = useAuth();
+  const visibleTabs = getAccessiblePages('knowledge-base', user || role);
+
+  // If only one page is accessible, hide the tab bar so it renders as a normal single page
+  if (visibleTabs.length <= 1) {
+    return null;
+  }
 
   return (
     <nav className="kb-tabs" aria-label="Knowledge Base navigation">
       <ul className="kb-tabs__list" role="tablist">
-        {TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           // Exact matching for /knowledge-base, prefix for subpaths
           const isOverview = tab.path === '/knowledge-base';
           const isActive = isOverview
@@ -21,7 +24,7 @@ export default function KbTabs() {
             : location.pathname.startsWith(tab.path);
 
           return (
-            <li key={tab.id} className="kb-tabs__item" role="presentation">
+            <li key={tab.key || tab.id} className="kb-tabs__item" role="presentation">
               <NavLink
                 to={tab.path}
                 role="tab"
@@ -37,4 +40,3 @@ export default function KbTabs() {
     </nav>
   );
 }
-

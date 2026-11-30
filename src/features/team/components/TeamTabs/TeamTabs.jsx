@@ -1,40 +1,31 @@
-import { Link, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { confirmTeamNav } from '../../utils/teamNavGuard';
+import { useAuth } from '../../../auth/hooks/useAuth';
+import { getAccessiblePages } from '../../../../config/sections';
 import './TeamTabs.css';
-
-const TABS = [
-  {
-    id: 'members',
-    label: 'Members',
-    path: '/team',
-    // On /team/members/invite or /team, Members tab should be active
-    isActive: (pathname) => pathname === '/team' || pathname.startsWith('/team/members'),
-  },
-  {
-    id: 'performance',
-    label: 'Performance',
-    path: '/team/performance',
-    isActive: (pathname) => pathname.startsWith('/team/performance'),
-  },
-  {
-    id: 'roles',
-    label: 'Roles & permissions',
-    path: '/team/roles',
-    isActive: (pathname) => pathname.startsWith('/team/roles'),
-  },
-];
 
 export default function TeamTabs() {
   const location = useLocation();
+  const { user, role } = useAuth();
+  const visibleTabs = getAccessiblePages('team', user || role);
+
+  // If only one page is accessible, hide the tab bar so it renders as a normal single page
+  if (visibleTabs.length <= 1) {
+    return null;
+  }
 
   return (
     <nav className="team-tabs" aria-label="Team section tabs">
       <div className="team-tabs__list" role="tablist">
-        {TABS.map((tab) => {
-          const active = tab.isActive(location.pathname);
+        {visibleTabs.map((tab) => {
+          const isMembers = tab.path === '/team';
+          const active = isMembers
+            ? location.pathname === '/team' || location.pathname.startsWith('/team/members')
+            : location.pathname.startsWith(tab.path);
+
           return (
-            <Link
-              key={tab.id}
+            <NavLink
+              key={tab.key || tab.id}
               to={tab.path}
               className={`team-tabs__link ${active ? 'team-tabs__link--active' : ''}`}
               aria-current={active ? 'page' : undefined}
@@ -47,7 +38,7 @@ export default function TeamTabs() {
               }}
             >
               {tab.label}
-            </Link>
+            </NavLink>
           );
         })}
       </div>

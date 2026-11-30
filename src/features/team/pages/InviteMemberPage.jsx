@@ -7,6 +7,7 @@ import useInviteSubmit from '../hooks/useInviteSubmit';
 import { useTeams } from '../hooks/useTeams';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccess } from '../../../lib/accessControl';
+import { canOpenPath, getDefaultPage } from '../../../config/sections';
 import { canInvite } from '../utils/teamPermissions';
 import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import { setTeamNavGuard } from '../utils/teamNavGuard';
@@ -103,14 +104,18 @@ export default function InviteMemberPage() {
     });
   }, [isDirty]);
 
+  const backTarget = canOpenPath('/team', user || userRole)
+    ? '/team'
+    : (getDefaultPage('team', user || userRole) || '/');
+
   // Set shared header
   const handleBackToMembers = useCallback(() => {
     if (isDirty) {
       setIsDiscardDialogOpen(true);
     } else {
-      navigate('/team');
+      navigate(backTarget);
     }
-  }, [isDirty, navigate]);
+  }, [isDirty, navigate, backTarget]);
 
   useEffect(() => {
     setHeaderProps({
@@ -122,11 +127,11 @@ export default function InviteMemberPage() {
           className="invite-btn-back"
           onClick={handleBackToMembers}
         >
-          Back to members
+          {canOpenPath('/team', user || userRole) ? 'Back to members' : 'Back to team'}
         </button>
       ),
     });
-  }, [setHeaderProps, handleBackToMembers]);
+  }, [setHeaderProps, handleBackToMembers, user, userRole]);
 
   // Open review confirmation dialog
   const handleReviewClick = () => {
@@ -194,7 +199,7 @@ export default function InviteMemberPage() {
         // Team members stay viewable for AGENT; CUSTOMER gets the default
         // primary action (allowed home route) instead.
         primaryAction={
-          canViewTeam ? { label: 'Back to Members', to: '/team' } : undefined
+          canViewTeam ? { label: canOpenPath('/team', user || userRole) ? 'Back to Members' : 'Back to Team', to: backTarget } : undefined
         }
       />
     );

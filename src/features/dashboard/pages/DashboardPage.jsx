@@ -9,6 +9,7 @@ import DashboardSkeleton from '../components/DashboardSkeleton/DashboardSkeleton
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/Icon/Icon';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 import { useDashboard } from '../hooks/useDashboard';
 import timeAgo from '../../../utils/relativeTime';
 import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
@@ -188,6 +189,7 @@ export default function DashboardPage() {
   const recentTickets = rawRecent.slice(0, RECENT_LIMIT);
 
   const isAdmin       = effectiveRole === 'ADMIN';
+  const showTeamTable = isAdmin && can(user, 'reports_analytics');
   const agentWorkload = Array.isArray(dashboard.agent_workload) ? dashboard.agent_workload : [];
   const teamRows      = agentWorkload.slice(0, TEAM_ROW_LIMIT);
   const teamTitle     = agentWorkload.length > TEAM_ROW_LIMIT
@@ -318,7 +320,7 @@ export default function DashboardPage() {
 
       {/* ── Row 3: Recent Tickets + Team Performance ───────────────────── */}
       <section
-        className={`dashboard-grid-row ${isAdmin ? '' : styles.singleColumn}`}
+        className={`dashboard-grid-row ${showTeamTable ? '' : styles.singleColumn}`}
         aria-label="Recent tickets and team"
       >
         <ActivityList
@@ -326,7 +328,7 @@ export default function DashboardPage() {
           title="Recent tickets"
           emptyText={RECENT_EMPTY_TEXTS[effectiveRole]}
         />
-        {isAdmin && (
+        {showTeamTable && (
           <TeamTable
             data={teamRows}
             title={teamTitle}

@@ -15,6 +15,7 @@ export default function TicketRow({
   isSelected = false,
   onToggleSelect,
   isStaff = true,
+  showAgentColumn = true,
 }) {
   const customerName = ticket.customer?.name || ticket.customer_name || 'Customer';
   const customerInitials = formatInitials(customerName);
@@ -98,23 +99,25 @@ export default function TicketRow({
       </td>
 
       {/* Assigned Agent */}
-      <td className="ticket-row__cell ticket-row__cell--agent">
-        {agentName ? (
-          <div className="ticket-row__person" title={ticket.assigned_agent?.email || agentName}>
-            <Avatar
-              initials={agentInitials}
-              size="sm"
-              className="ticket-row__avatar ticket-row__avatar--agent"
-            />
-            <span className="ticket-row__person-name">{displayAgentName}</span>
-          </div>
-        ) : (
-          <div className="ticket-row__unassigned">
-            <div className="ticket-row__unassigned-circle" aria-hidden="true" />
-            <span className="ticket-row__unassigned-text">Unassigned</span>
-          </div>
-        )}
-      </td>
+      {showAgentColumn && (
+        <td className="ticket-row__cell ticket-row__cell--agent">
+          {agentName ? (
+            <div className="ticket-row__person" title={ticket.assigned_agent?.email || agentName}>
+              <Avatar
+                initials={agentInitials}
+                size="sm"
+                className="ticket-row__avatar ticket-row__avatar--agent"
+              />
+              <span className="ticket-row__person-name">{displayAgentName}</span>
+            </div>
+          ) : (
+            <div className="ticket-row__unassigned">
+              <div className="ticket-row__unassigned-circle" aria-hidden="true" />
+              <span className="ticket-row__unassigned-text">Unassigned</span>
+            </div>
+          )}
+        </td>
+      )}
 
       {/* Category */}
       <td className="ticket-row__cell ticket-row__cell--category">
