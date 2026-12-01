@@ -12,6 +12,8 @@ import { useKbOverview } from '../hooks/useKbOverview';
 import { useDelayedSkeleton } from '../hooks/useDelayedSkeleton';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccess } from '../../../lib/accessControl';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
+import { isForbiddenError } from '../../../utils/errorHandler';
 import './KbOverviewPage.css';
 
 export default function KbOverviewPage() {
@@ -38,6 +40,14 @@ export default function KbOverviewPage() {
 
   const showPlaceholders = isLoading || showSkeleton;
   const isRefetching = isFetching && !isLoading && !isError;
+
+  if (isError && isForbiddenError(error)) {
+    return (
+      <main className="kb-page kb-overview-page" aria-label="Knowledge Base Overview">
+        <AccessDenied featureName="the Knowledge Base" role={role} />
+      </main>
+    );
+  }
 
   return (
     <main className="kb-page kb-overview-page" aria-label="Knowledge Base Overview">

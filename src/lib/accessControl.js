@@ -64,32 +64,69 @@ export function extractUserMeta(userOrRole) {
   };
 }
 
+const PERMISSION_ALIASES = {
+  ticket_creation: 'create_tickets',
+  'ticket-create': 'create_tickets',
+  ticket_visibility: 'view_tickets',
+  tickets: 'view_tickets',
+  ticket_replies: 'reply_tickets',
+  status_updates: 'update_status',
+  ticket_assignment: 'assign_reassign_tickets',
+  'ai-assistant': 'ai_tools',
+  knowledge_base: 'publish_kb',
+  'knowledge-base': 'publish_kb',
+  'kb-editor': 'publish_kb',
+  'kb-publish': 'publish_kb',
+  reports_analytics: 'view_reports',
+  reports: 'view_reports',
+  'team-performance': 'view_reports',
+  member_management: 'invite_members',
+  'team-members': 'invite_members',
+  'team-invite': 'invite_members',
+  roles_permissions: 'edit_roles_permissions',
+  'team-roles': 'edit_roles_permissions',
+  'roles-edit': 'edit_roles_permissions',
+  workspace_settings: 'billing_security_settings',
+  'workspace-settings': 'billing_security_settings',
+  'settings-workspace': 'billing_security_settings',
+};
+
+/**
+ * Normalize feature/permission aliases to canonical matrix permission IDs.
+ */
+export function normalizePermissionId(permissionId) {
+  const key = String(permissionId || '').toLowerCase();
+  return PERMISSION_ALIASES[key] || key;
+}
+
 /**
  * Get raw permission value from the matrix.
  */
 export function getRawPermissionValue(userOrRole, permissionId) {
+  const id = normalizePermissionId(permissionId);
   const { role, permissions } = extractUserMeta(userOrRole);
-  if (role === ADMIN_ROLE && PROTECTED_ADMIN_PERMISSIONS.includes(permissionId)) {
+  if (role === ADMIN_ROLE && PROTECTED_ADMIN_PERMISSIONS.includes(id)) {
     return 'Allowed';
   }
-  if (permissions && permissions[permissionId] !== undefined) {
-    return permissions[permissionId];
+  if (permissions && permissions[id] !== undefined) {
+    return permissions[id];
   }
-  return DEFAULT_PERMISSIONS[permissionId]?.[role] ?? 'Not allowed';
+  return DEFAULT_PERMISSIONS[id]?.[role] ?? 'Not allowed';
 }
 
 /**
  * Get permission scope ('ALL', 'ASSIGNED', 'OWN', 'NONE', 'FULL', 'DRAFT', 'WORKSPACE', 'EDIT', 'VIEW').
  */
 export function getPermissionScope(userOrRole, permissionId) {
+  const id = normalizePermissionId(permissionId);
   const { role, scopes } = extractUserMeta(userOrRole);
-  if (role === ADMIN_ROLE && PROTECTED_ADMIN_PERMISSIONS.includes(permissionId)) {
-    if (permissionId === 'edit_roles_permissions') return 'EDIT';
+  if (role === ADMIN_ROLE && PROTECTED_ADMIN_PERMISSIONS.includes(id)) {
+    if (id === 'edit_roles_permissions') return 'EDIT';
     return 'ALL';
   }
-  if (scopes && scopes[permissionId]) return scopes[permissionId];
+  if (scopes && scopes[id]) return scopes[id];
 
-  const val = getRawPermissionValue(userOrRole, permissionId);
+  const val = getRawPermissionValue(userOrRole, id);
   if (!val || val === 'Not allowed') return 'NONE';
   if (val === 'All tickets') return 'ALL';
   if (val === 'Assigned tickets') return 'ASSIGNED';
@@ -349,7 +386,7 @@ export function canAccessRoute(path, userOrRole) {
   }
 
   if (cleanPath === '/knowledge-base/categories' || cleanPath === '/categories') {
-    return can(userOrRole, 'kb-editor');
+    return can(userOrRole, 'kb-publish');
   }
 
   if (cleanPath === '/knowledge-base/articles/new' || cleanPath.match(/^\/knowledge-base\/articles\/[^/]+\/edit$/)) {

@@ -165,7 +165,7 @@ export default function App() {
           <Route
             path="/knowledge-base/categories"
             element={
-              <RoleGuard feature="kb-editor">
+              <RoleGuard feature="kb-publish">
                 <KbCategoriesPage />
               </RoleGuard>
             }

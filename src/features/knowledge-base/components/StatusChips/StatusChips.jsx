@@ -1,12 +1,21 @@
 import './StatusChips.css';
 
-export default function StatusChips({ currentStatus = 'ALL', statusCounts = {}, onSelectStatus }) {
+export default function StatusChips({
+  currentStatus = 'ALL',
+  statusCounts = {},
+  onSelectStatus,
+  showDraftStatuses = true,
+}) {
   const chips = [
     { key: 'ALL', label: 'All articles', count: statusCounts.all ?? 0 },
     { key: 'PUBLISHED', label: 'Published', count: statusCounts.published ?? 0 },
-    { key: 'DRAFT', label: 'Draft', count: statusCounts.draft ?? 0 },
-    { key: 'IN_REVIEW', label: 'In review', count: statusCounts.in_review ?? 0 },
-    { key: 'ARCHIVED', label: 'Archived', count: statusCounts.archived ?? 0 },
+    ...(showDraftStatuses
+      ? [
+          { key: 'DRAFT', label: 'Draft', count: statusCounts.draft ?? 0 },
+          { key: 'IN_REVIEW', label: 'In review', count: statusCounts.in_review ?? 0 },
+          { key: 'ARCHIVED', label: 'Archived', count: statusCounts.archived ?? 0 },
+        ]
+      : []),
   ];
 
   return (

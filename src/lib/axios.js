@@ -44,9 +44,12 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // If a request returns 403, notify the auth layer to refetch fresh permissions
+    // If a request returns 403 (excluding /auth/me), notify the auth layer to refetch fresh permissions
     if (error.response?.status === 403) {
-      window.dispatchEvent(new CustomEvent('auth:permission-denied'));
+      const requestUrl = error.config?.url || '';
+      if (!requestUrl.includes('/auth/me')) {
+        window.dispatchEvent(new CustomEvent('auth:permission-denied'));
+      }
     }
 
     return Promise.reject(error);

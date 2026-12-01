@@ -22,7 +22,10 @@ export default function Sidebar({
   const menuRef = useRef(null);
 
   // Dynamic ticket count from the API
-  const { data: ticketsData } = useTickets({ limit: 1 }, { enabled: Boolean(user) });
+  const { data: ticketsData } = useTickets(
+    { limit: 1 },
+    { enabled: Boolean(user) && canAccess(user, 'view_tickets') }
+  );
   const dynamicTicketsCount = ticketsData?.counts?.all ?? ticketsData?.pagination?.total_items;
 
   useClickOutside(menuRef, () => setIsMenuOpen(false));

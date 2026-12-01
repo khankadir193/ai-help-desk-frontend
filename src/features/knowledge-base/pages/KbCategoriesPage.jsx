@@ -8,14 +8,14 @@ import UncategorizedCard from '../components/UncategorizedCard/UncategorizedCard
 import { useKbCategories } from '../hooks/useCategories';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccess } from '../../../lib/accessControl';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
+import { isForbiddenError } from '../../../utils/errorHandler';
 import './KbCategoriesPage.css';
 
 export default function KbCategoriesPage() {
   const { role, user } = useAuth();
-  // Category management (create/update/reorder) is AGENT/ADMIN only
-  // (backend authorize("ADMIN", "AGENT")). Other roles can still browse and
-  // select categories; the mutating controls are disabled with a tooltip.
-  const canManageCategories = canAccess(user || role, 'kb-editor');
+  // Category mutations (create/update/reorder/delete) require Publish & edit
+  const canManageCategories = canAccess(user || role, 'kb-publish');
   const {
     categories = [],
     uncategorizedCount = 0,
@@ -93,6 +93,14 @@ export default function KbCategoriesPage() {
   };
 
   const isRefetching = isFetching && !isLoading && !isError && !isReordering;
+
+  if (isError && isForbiddenError(error)) {
+    return (
+      <main className="kb-page kb-categories-page" aria-label="Knowledge Base Categories Management">
+        <AccessDenied featureName="Knowledge Base categories" role={role} />
+      </main>
+    );
+  }
 
   return (
     <main className="kb-page kb-categories-page" aria-label="Knowledge Base Categories Management">

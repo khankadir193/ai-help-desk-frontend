@@ -14,6 +14,8 @@ import { useArticles } from '../hooks/useArticles';
 import { useKbCategories } from '../hooks/useCategories';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccess } from '../../../lib/accessControl';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
+import { isForbiddenError } from '../../../utils/errorHandler';
 import './KbArticlesPage.css';
 
 export default function KbArticlesPage() {
@@ -73,6 +75,14 @@ export default function KbArticlesPage() {
 
   const isRefetching = isFetching && !isLoading && !isError;
 
+  if (isError && isForbiddenError(error)) {
+    return (
+      <main className="kb-page kb-articles-page" aria-label="Knowledge Base Articles">
+        <AccessDenied featureName="Knowledge Base articles" role={role} />
+      </main>
+    );
+  }
+
   return (
     <main className="kb-page kb-articles-page" aria-label="Knowledge Base Articles">
       {isRefetching && <div className="kb-refetch-bar" aria-hidden="true" />}
@@ -115,6 +125,7 @@ export default function KbArticlesPage() {
             currentStatus={status}
             statusCounts={statusCounts}
             onSelectStatus={setStatus}
+            showDraftStatuses={canAuthor}
           />
         )}
 

@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { hasPermission } from '../../../lib/accessControl';
+import { can, hasPermission } from '../../../lib/accessControl';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
 import styles from './AiComposer.module.css';
 
@@ -23,11 +23,18 @@ export default function AiComposer({
   textareaRef,
 }) {
   const { user, role } = useAuth();
-  const canNote = (role === 'ADMIN' || hasPermission(user, 'internal_notes')) && role !== 'CUSTOMER';
-  const [activeTab, setActiveTab] = useState('reply'); // 'reply' | 'note'
+  const canReply = can(user || role, 'reply_tickets');
+  const canNote = role !== 'CUSTOMER' && hasPermission(user || role, 'internal_notes');
+  const [activeTab, setActiveTab] = useState(canReply ? 'reply' : 'note'); // 'reply' | 'note'
   const [isReviewed, setIsReviewed] = useState(false);
   const tabReplyRef = useRef(null);
   const tabNoteRef = useRef(null);
+
+  if (!canReply && !canNote) {
+    return null;
+  }
+
+  const effectiveTab = activeTab === 'reply' && !canReply ? 'note' : activeTab === 'note' && !canNote ? 'reply' : activeTab;
 
   const customerEmail = propCustomerEmail || ticket?.customer?.email || ticket?.customer_email || 'sarah.johnson@example.com';
 
@@ -54,7 +61,7 @@ export default function AiComposer({
     e.preventDefault();
     if (!canSubmit || isSending) return;
 
-    const isInternal = activeTab === 'note';
+    const isInternal = effectiveTab === 'note';
     const success = await onSendReply(composerText.trim(), isInternal, isReviewed);
     if (success) {
       setIsReviewed(false);
@@ -65,20 +72,22 @@ export default function AiComposer({
     <div className={styles.composerCard} aria-label="Reply composer">
       {/* Accessible Tabs */}
       <div className={styles.tabsList} role="tablist" aria-label="Composer modes">
-        <button
-          ref={tabReplyRef}
-          type="button"
-          role="tab"
-          id="tab-reply"
-          aria-selected={activeTab === 'reply'}
-          aria-controls="panel-composer"
-          tabIndex={activeTab === 'reply' ? 0 : -1}
-          className={`${styles.tabBtn} ${activeTab === 'reply' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('reply')}
-          onKeyDown={(e) => handleKeyDownTab(e, 'reply')}
-        >
-          Reply to customer
-        </button>
+        {canReply && (
+          <button
+            ref={tabReplyRef}
+            type="button"
+            role="tab"
+            id="tab-reply"
+            aria-selected={effectiveTab === 'reply'}
+            aria-controls="panel-composer"
+            tabIndex={effectiveTab === 'reply' ? 0 : -1}
+            className={`${styles.tabBtn} ${effectiveTab === 'reply' ? styles.activeTab : ''}`}
+            onClick={() => setActiveTab('reply')}
+            onKeyDown={(e) => canNote && handleKeyDownTab(e, 'reply')}
+          >
+            Reply to customer
+          </button>
+        )}
 
         {canNote && (
           <button
@@ -86,12 +95,12 @@ export default function AiComposer({
             type="button"
             role="tab"
             id="tab-note"
-            aria-selected={activeTab === 'note'}
+            aria-selected={effectiveTab === 'note'}
             aria-controls="panel-composer"
-            tabIndex={activeTab === 'note' ? 0 : -1}
-            className={`${styles.tabBtn} ${activeTab === 'note' ? styles.activeTab : ''}`}
+            tabIndex={effectiveTab === 'note' ? 0 : -1}
+            className={`${styles.tabBtn} ${effectiveTab === 'note' ? styles.activeTab : ''}`}
             onClick={() => setActiveTab('note')}
-            onKeyDown={(e) => handleKeyDownTab(e, 'note')}
+            onKeyDown={(e) => canReply && handleKeyDownTab(e, 'note')}
           >
             Internal note
           </button>
@@ -101,7 +110,7 @@ export default function AiComposer({
       <form
         id="panel-composer"
         role="tabpanel"
-        aria-labelledby={activeTab === 'reply' ? 'tab-reply' : 'tab-note'}
+        aria-labelledby={effectiveTab === 'reply' ? 'tab-reply' : 'tab-note'}
         onSubmit={handleSubmit}
         className={styles.inputGroup}
         noValidate
@@ -125,7 +134,7 @@ export default function AiComposer({
 
         <div className={styles.metaRow}>
           <div className={styles.recipientText}>
-            To: {customerEmail} · {activeTab === 'reply' ? 'Public reply' : 'Private note'}
+            To: {customerEmail} · {effectiveTab === 'reply' ? 'Public reply' : 'Private note'}
           </div>
 
           <label className={styles.checkboxLabel} htmlFor="ai-review-checkbox">

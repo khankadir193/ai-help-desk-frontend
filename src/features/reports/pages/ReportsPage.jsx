@@ -9,8 +9,9 @@ import CustomerSatisfactionCard from '../components/CustomerSatisfactionCard/Cus
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/Icon/Icon';
 import { useReports } from '../hooks/useReports';
-import ReportsRestricted from '../components/ReportsRestricted/ReportsRestricted';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import { useAuth } from '../../../features/auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 import {
   daysAgo,
   todayISO,
@@ -19,7 +20,7 @@ import {
   toCsv,
   downloadCsv,
 } from '../utils/formatters';
-import { getErrorMessage } from '../../../utils/errorHandler';
+import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
 import './ReportsPage.css';
 
 /**
@@ -59,8 +60,8 @@ function formatDateRangeLabel(from, to) {
 }
 
 export default function ReportsPage() {
-  const { role } = useAuth();
-  const isCustomer = role === 'CUSTOMER';
+  const { role, user } = useAuth();
+  const canViewReports = can(user || role, 'reports_analytics');
 
   const [selectedPreset, setSelectedPreset] = useState('7d');
   const [selectedTeam, setSelectedTeam] = useState('all');
@@ -90,7 +91,7 @@ export default function ReportsPage() {
     error,
     isFetching,
     refetch,
-  } = useReports(filterParams, { enabled: !isCustomer });
+  } = useReports(filterParams, { enabled: canViewReports });
 
   const dateRangeLabel = useMemo(
     () => formatDateRangeLabel(dateFrom, dateTo),
@@ -144,14 +145,14 @@ export default function ReportsPage() {
     }
   }, [analytics, dateFrom, dateTo]);
 
-  // Customers get a dedicated access-restricted screen.
-  if (isCustomer) {
+  // Roles without reports_analytics (or 403) get the shared AccessDenied screen.
+  if (!canViewReports || (isError && isForbiddenError(error))) {
     return (
       <main
         className="dashboard-content reports-page"
         aria-label="Reports & Analytics"
       >
-        <ReportsRestricted />
+        <AccessDenied featureName="reports & analytics" role={role} />
       </main>
     );
   }

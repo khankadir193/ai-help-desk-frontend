@@ -32,6 +32,9 @@ export default function TicketsListPage() {
   const isCustomer = role === 'CUSTOMER';
   const isAdmin = role === 'ADMIN';
   const isStaff = role === 'ADMIN' || role === 'AGENT';
+  const canAssign = can(user, 'assign_reassign_tickets');
+  const canUpdateStatus = can(user, 'update_status');
+  const canBulkActions = canAssign || canUpdateStatus || isAdmin;
 
   const accessiblePages = useMemo(
     () => getAccessiblePages('tickets', user || role),
@@ -158,7 +161,7 @@ export default function TicketsListPage() {
 
   // Categories & Agents directory
   const { data: categories = [] } = useCategories({ isActive: isAdmin ? undefined : true });
-  const { data: agents = [] } = useAgentsWithCounts({ enabled: isStaff });
+  const { data: agents = [] } = useAgentsWithCounts({ enabled: canAssign });
 
   // Bulk selection hook
   const currentPageIds = useMemo(() => tickets.map((t) => t.id), [tickets]);
@@ -359,7 +362,10 @@ export default function TicketsListPage() {
         onAssignTo={handleBulkAssign}
         onChangeStatus={handleBulkStatus}
         onOpenDeleteDialog={() => setIsDeleteModalOpen(true)}
+        canAssign={canAssign}
+        canUpdateStatus={canUpdateStatus}
         canDelete={isAdmin}
+        canBulkActions={canBulkActions}
         agents={agents}
         isFiltered={Boolean(q || status.length || priority.length || agent || category.length || dateRange !== 'last_7_days')}
         onClearFilters={handleClearAllFilters}

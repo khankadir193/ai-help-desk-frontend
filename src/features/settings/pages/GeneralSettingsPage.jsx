@@ -8,6 +8,8 @@ import AboutWorkspaceCard from '../components/AboutWorkspaceCard';
 import useGeneralSettings from '../hooks/useGeneralSettings';
 import useSettingsForm from '../hooks/useSettingsForm';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import { TIMEZONES, LANGUAGES } from '../utils/settingsConstants';
 import {
   validateRequired,
@@ -20,7 +22,7 @@ import './GeneralSettingsPage.css';
 export default function GeneralSettingsPage() {
   const { setSaveBarProps } = useOutletContext();
   const { role, user } = useAuth();
-  const isAdmin = role === 'ADMIN' || user?.permissions?.billing_security_settings === 'Allowed';
+  const isAdmin = can(user || role, 'workspace_settings');
 
   const {
     workspace,
@@ -109,8 +111,12 @@ export default function GeneralSettingsPage() {
     };
   }, [form.values.url, initialValues.url]);
 
-  // Sync save bar with layout
+  // Sync save bar with layout — hide on read-only, loading, or error views
   useEffect(() => {
+    if (!isAdmin || isLoading || isError) {
+      setSaveBarProps(null);
+      return;
+    }
     setSaveBarProps({
       isDirty: form.isDirty,
       isSaving: form.isSaving,
@@ -118,7 +124,6 @@ export default function GeneralSettingsPage() {
       saveError: form.saveError,
       onSave: form.handleSubmit,
       onCancel: form.handleCancel,
-      disabled: !isAdmin,
     });
   }, [
     setSaveBarProps,
@@ -129,7 +134,11 @@ export default function GeneralSettingsPage() {
     form.handleSubmit,
     form.handleCancel,
     isAdmin,
+    isLoading,
+    isError,
   ]);
+
+  useEffect(() => () => setSaveBarProps(null), [setSaveBarProps]);
 
   if (isLoading) {
     return (
@@ -146,10 +155,13 @@ export default function GeneralSettingsPage() {
   }
 
   if (isError) {
+    if ((error?.status ?? error?.response?.status) === 403) {
+      return <AccessDenied featureName="workspace settings" role={role} />;
+    }
     return (
       <div className="settings-error-banner">
         <p className="settings-error-banner__text">
-          Failed to load workspace settings: {error?.message || 'Server error'}
+          Failed to load workspace settings: {error?.userMessage || error?.message || 'Server error'}
         </p>
         <button
           type="button"

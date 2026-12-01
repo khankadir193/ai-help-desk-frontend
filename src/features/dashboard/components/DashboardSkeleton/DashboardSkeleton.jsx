@@ -7,10 +7,8 @@ export default function DashboardSkeleton({
   startDate = null,
   endDate = null,
   onDateChange,
-  effectiveRole = 'ADMIN',
+  showTeamTable = false,
 }) {
-  const isAdmin = effectiveRole === 'ADMIN';
-
   return (
     <main className="dashboard-content" aria-busy="true" aria-label="Loading dashboard...">
       {/* ── Greeting Row ───────────────────────────────────────────────── */}
@@ -80,7 +78,7 @@ export default function DashboardSkeleton({
 
       {/* ── Row 3: Recent Tickets + Team Performance Skeleton ──────────── */}
       <section
-        className={`dashboard-grid-row ${isAdmin ? '' : 'dashboard-grid-row--single'}`}
+        className={`dashboard-grid-row ${showTeamTable ? '' : 'dashboard-grid-row--single'}`}
         aria-label="Loading Recent tickets and team"
       >
         <div className="activity-card" aria-hidden="true">
@@ -100,7 +98,7 @@ export default function DashboardSkeleton({
           </div>
         </div>
 
-        {isAdmin && (
+        {showTeamTable && (
           <div className="team-card" aria-hidden="true">
             <div className="team-card__header">
               <h3 className="team-card__title">Team performance</h3>

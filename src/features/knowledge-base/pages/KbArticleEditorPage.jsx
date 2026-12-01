@@ -12,11 +12,15 @@ import { useArticle } from '../hooks/useArticle';
 import { useArticleEditor } from '../hooks/useArticleEditor';
 import { useKbCategories } from '../hooks/useCategories';
 import { useDelayedSkeleton } from '../hooks/useDelayedSkeleton';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { canAccess } from '../../../lib/accessControl';
 import kbService from '../services/kbService';
 import './KbArticleEditorPage.css';
 
 export default function KbArticleEditorPage({ mode: propMode }) {
   const { id } = useParams();
+  const { user, role } = useAuth();
+  const canPublish = canAccess(user || role, 'kb-publish');
   const mode = propMode || (id ? 'edit' : 'create');
 
   // Fetch article if in edit mode
@@ -138,15 +142,17 @@ export default function KbArticleEditorPage({ mode: propMode }) {
             >
               {isSaving && <ButtonSpinner label="Saving draft" />} Save draft
             </button>
-            <button
-              type="button"
-              className="kb-primary-btn"
-              onClick={publishArticle}
-              disabled={isPublishing || isDataLoading}
-            >
-              {isPublishing && <ButtonSpinner label="Publishing article" />}{' '}
-              {isEdit ? 'Publish changes' : 'Publish article'}
-            </button>
+            {canPublish && (
+              <button
+                type="button"
+                className="kb-primary-btn"
+                onClick={publishArticle}
+                disabled={isPublishing || isDataLoading}
+              >
+                {isPublishing && <ButtonSpinner label="Publishing article" />}{' '}
+                {isEdit ? 'Publish changes' : 'Publish article'}
+              </button>
+            )}
           </>
         }
       />

@@ -5,6 +5,8 @@ import {
   ALLOWED_STATUS_TRANSITIONS,
 } from '../services/ticketService';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { useTicketPermissions } from '../hooks/useTicketPermissions';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import StatusPill from '../../../components/StatusPill/StatusPill';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/Icon/Icon';
@@ -16,7 +18,7 @@ import AiReplyDraft from './AiReplyDraft';
 import TicketAiClassification from './TicketAiClassification';
 import TicketComments from './TicketComments';
 import TicketHistory from './TicketHistory';
-import { getErrorMessage } from '../../../utils/errorHandler';
+import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
 import styles from './TicketDetails.module.css';
 
 const STATUS_LABELS = {
@@ -64,6 +66,7 @@ export default function TicketDetails({ ticketId }) {
     refetch,
   } = useTicket(ticketId);
 
+  const perms = useTicketPermissions(ticket);
   const statusMutation = useUpdateTicketStatus();
 
   const [nextStatus, setNextStatus] = useState('');
@@ -99,17 +102,21 @@ export default function TicketDetails({ ticketId }) {
   }
 
   if (isError) {
+    if (isForbiddenError(error)) {
+      return (
+        <main className="dashboard-content" aria-label="Ticket Details">
+          <AccessDenied featureName="this ticket" role={role} />
+        </main>
+      );
+    }
+
     const status = error?.response?.status;
     return (
       <main className="dashboard-content" aria-label="Ticket Details">
         <div className={`${styles.card} ${styles.stateBox}`}>
           <Icon name="alert-circle" size={36} className={styles.stateIcon} />
           <h2 className={styles.stateTitle}>
-            {status === 403
-              ? 'Access denied'
-              : status === 404
-              ? 'Ticket not found'
-              : 'Something went wrong'}
+            {status === 404 ? 'Ticket not found' : 'Something went wrong'}
           </h2>
           <p className={styles.stateText}>{getErrorMessage(error)}</p>
           <div className={styles.stateActions}>
@@ -125,8 +132,6 @@ export default function TicketDetails({ ticketId }) {
     );
   }
 
-  const isStaff = role === 'AGENT' || role === 'ADMIN';
-  const isAdmin = role === 'ADMIN';
   const isClosed = ticket.status === 'CLOSED';
 
   // Mirror of the backend transition matrix — the server remains the authority
@@ -171,7 +176,7 @@ export default function TicketDetails({ ticketId }) {
               </div>
             </div>
 
-            {isAdmin && (
+            {perms.canManageAssignment && (
               <Button
                 variant="secondary"
                 onClick={() => setIsAssignDialogOpen(true)}
@@ -273,8 +278,8 @@ export default function TicketDetails({ ticketId }) {
             <p className={styles.description}>{ticket.description}</p>
           </div>
 
-          {/* Staff controls: status transitions (Agent: assigned tickets, Admin: all) */}
-          {isStaff && (
+          {/* Status transitions (driven by saved update_status matrix scope) */}
+          {perms.canUpdateStatus && (
             <div className={styles.statusSection}>
               <h3 className={styles.sectionTitle}>Change Status</h3>
               {statusError && (
@@ -323,36 +328,31 @@ export default function TicketDetails({ ticketId }) {
           )}
         </div>
 
-        {/* AI Category Suggestion (AGENT assigned / ADMIN only; the backend
-            rejects CUSTOMERs and unassigned agents) */}
-        {isStaff && (
+        {/* AI Category Suggestion (driven by saved ai_tools scope) */}
+        {perms.canViewAi && (
           <TicketAiClassification ticket={ticket} ticketId={ticket.id} />
         )}
 
-        {/* AI Priority Suggestion (AGENT assigned / ADMIN only; the backend
-            rejects CUSTOMERs and unassigned agents) */}
-        {isStaff && (
+        {/* AI Priority Suggestion (driven by saved ai_tools scope) */}
+        {perms.canViewAi && (
           <AiPrioritySuggestion ticket={ticket} ticketId={ticket.id} />
         )}
 
-        {/* AI Reply Draft (AGENT assigned / ADMIN only; the backend rejects
-            CUSTOMERs and unassigned agents). Generated ONLY — the agent
-            reviews/edits and explicitly hands it to the composer. */}
-        {isStaff && (
-          <AiReplyDraft ticketId={ticket.id} onUseDraft={handleUseDraft} />
+        {/* AI Reply Draft (driven by saved ai_tools scope) */}
+        {perms.canViewAi && (
+          <AiReplyDraft ticket={ticket} onUseDraft={handleUseDraft} />
         )}
 
-        {/* AI Conversation Summary (AGENT assigned / ADMIN only; the backend
-            rejects CUSTOMERs and unassigned agents). Informational only —
-            never modifies the ticket or creates comments. */}
-        {isStaff && <AiConversationSummary ticketId={ticket.id} />}
+        {/* AI Conversation Summary (driven by saved ai_tools scope) */}
+        {perms.canViewAi && <AiConversationSummary ticketId={ticket.id} />}
 
-        {/* Audit History (AGENT assigned / ADMIN only; backend rejects others) */}
-        {isStaff && <TicketHistory ticketId={ticket.id} />}
+        {/* Audit History (driven by saved ticket_history scope) */}
+        {perms.canViewHistory && <TicketHistory ticketId={ticket.id} />}
 
         {/* Comments & Internal Notes */}
         <TicketComments
           ticketId={ticket.id}
+          ticket={ticket}
           message={composerMessage}
           onMessageChange={setComposerMessage}
         />

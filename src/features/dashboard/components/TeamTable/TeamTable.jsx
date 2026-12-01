@@ -1,48 +1,86 @@
 import { useNavigate } from 'react-router-dom';
 import Avatar from '../../../../components/Avatar/Avatar';
+import Button from '../../../../components/ui/Button/Button';
 import getInitials from '../../utils/initials';
 import { formatDuration } from '../../utils/formatters';
 import { useAuth } from '../../../auth/hooks/useAuth';
-import { can } from '../../../../lib/accessControl';
+import { canAccessRoute } from '../../../../lib/accessControl';
+import { getErrorMessage, isForbiddenError } from '../../../../utils/errorHandler';
 import './TeamTable.css';
 
 /**
- * TeamTable — Team performance card shown for ADMIN role.
+ * TeamTable — Team performance card on the Dashboard, gated by `reports_analytics`
+ * (`view_reports`) and adapted by scope ('WORKSPACE' vs 'OWN').
  *
- * Uses only fields the dashboard API actually returns:
+ * Uses only fields the dashboard API returns:
  *   { agent_id, agent_name, total_assigned, open, in_progress,
  *     resolved, closed, avg_first_response_hours }
  *
- * Solved  = resolved + closed
- * Active  = open + in_progress
+ * Solved     = resolved + closed
+ * Active     = open + in_progress
  * Avg. reply = avg_first_response_hours (null renders as "–")
  */
 export default function TeamTable({
   data = [],
-  title = 'Team performance',
+  title,
+  metaText,
+  scope = 'WORKSPACE',
   emptyText,
   isLoading = false,
+  error = null,
+  onRetry,
 }) {
   const navigate = useNavigate();
   const { user, role } = useAuth();
-  const canReports = can(user || role, 'reports_analytics');
+  const actor = user || role;
+
+  // Hide quietly on 403 Forbidden (no raw error text, no Retry)
+  if (error && isForbiddenError(error)) {
+    return null;
+  }
+
+  const canOpenReports = canAccessRoute('/reports', actor);
+  const canOpenTeamPerf = canAccessRoute('/team/performance', actor);
+  const reportTarget = canOpenReports
+    ? '/reports'
+    : canOpenTeamPerf
+      ? '/team/performance'
+      : null;
+
+  const isOwnScope = scope === 'OWN';
+  const resolvedTitle = title || (isOwnScope ? 'Your performance' : 'Team performance');
+  const resolvedMeta = metaText || (isOwnScope ? 'Own scope' : '');
 
   return (
     <div className="team-card">
       <div className="team-card__header">
-        <h3 className="team-card__title">{title}</h3>
-        {data && data.length > 0 && canReports && (
+        <div className="team-card__heading">
+          <h3 className="team-card__title">{resolvedTitle}</h3>
+          {resolvedMeta && (
+            <span className="team-card__meta">{resolvedMeta}</span>
+          )}
+        </div>
+        {!isLoading && !error && data && data.length > 0 && reportTarget && (
           <button
             type="button"
             className="team-card__full-report-btn"
-            onClick={() => navigate('/reports')}
+            onClick={() => navigate(reportTarget)}
           >
             Full report
           </button>
         )}
       </div>
 
-      {isLoading ? (
+      {error ? (
+        <div className="team-card__error" role="alert">
+          <p className="team-card__error-text">{getErrorMessage(error)}</p>
+          {onRetry && (
+            <Button variant="secondary" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : isLoading ? (
         <div className="team-card__table-wrapper" aria-hidden="true">
           <table className="team-table">
             <thead>

@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useTicket } from '../hooks/useTickets';
 import { useTicketPermissions } from '../hooks/useTicketPermissions';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 import { formatTicketId } from '../utils/ticketFormatters';
 import TicketContextCard from '../components/TicketContextCard';
 import AiAssistancePanel from '../components/AiAssistancePanel';
@@ -29,8 +30,9 @@ function formatHeaderDateTime(dateStr) {
 
 export default function TicketDetailPage() {
   const { id } = useParams();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const isStaff = role === 'AGENT' || role === 'ADMIN';
+  const canViewKb = can(user || role, 'knowledge_base');
 
   const { data: ticket, isLoading, isError, error } = useTicket(id);
   const ticketPermissions = useTicketPermissions(ticket);
@@ -112,7 +114,7 @@ export default function TicketDetailPage() {
                 ticket={ticket}
                 onUseDraft={(draft) => setDraftToUse(draft)}
               />
-              <AiKbRecommendations ticket={ticket} />
+              {canViewKb && <AiKbRecommendations ticket={ticket} />}
             </>
           )}
         </aside>

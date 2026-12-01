@@ -26,7 +26,7 @@ export default function CreateTicketModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (formData, meta = {}) => {
     const created = await createMutation.mutateAsync(formData);
     const newId = created?.id || created?.data?.id || created?.data?.ticket?.id;
-    if (newId && meta.assignedAgentId) {
+    if (newId && can(user, 'assign_reassign_tickets') && meta.assignedAgentId) {
       try {
         await ticketService.updateTicketAssignment(newId, meta.assignedAgentId);
       } catch (err) {

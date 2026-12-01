@@ -95,6 +95,7 @@ export function useRolesMatrix() {
       queryClient.setQueryData(['team', 'roles'], updatedData);
       queryClient.invalidateQueries({ queryKey: ['team', 'roles'] });
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 

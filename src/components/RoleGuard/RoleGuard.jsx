@@ -57,12 +57,8 @@ export default function RoleGuard({ feature, permission, route, children }) {
   const sectionKey = getSectionForPath(cleanPathname);
   if (sectionKey) {
     const defaultPage = getDefaultPage(sectionKey, actor);
-    if (defaultPage) {
-      const defaultClean = defaultPage.split('?')[0].replace(/\/+$/, '') || '/';
-      // Ensure we don't redirect to the same page that was just denied
-      if (defaultClean !== cleanPathname && defaultPage !== targetRoute) {
-        return <Navigate to={defaultPage} replace />;
-      }
+    if (defaultPage && defaultPage !== targetRoute) {
+      return <Navigate to={defaultPage} replace />;
     }
   }
 

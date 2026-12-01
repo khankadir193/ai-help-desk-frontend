@@ -23,9 +23,11 @@ export default function AuthProvider({ children }) {
         throw err;
       }
     },
-    staleTime: 1000 * 60 * 2, // 2 minutes (fresh permissions)
+    staleTime: 1000 * 60 * 2, // 2 minutes for mount deduplication
     retry: false,
-    refetchOnWindowFocus: true,
+    // Always refresh effective permissions when the tab regains focus so Admin
+    // edits in Roles & permissions apply immediately without re-login.
+    refetchOnWindowFocus: 'always',
     refetchInterval: 1000 * 60 * 3, // Auto-refetch every 3 minutes
   });
 
@@ -110,11 +112,19 @@ export default function AuthProvider({ children }) {
       queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
     };
 
+    const handleWindowFocus = () => {
+      if (queryClient.getQueryData(AUTH_QUERY_KEY)) {
+        queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+      }
+    };
+
     window.addEventListener('auth:session-expired', handleSessionExpired);
     window.addEventListener('auth:permission-denied', handlePermissionDenied);
+    window.addEventListener('focus', handleWindowFocus);
     return () => {
       window.removeEventListener('auth:session-expired', handleSessionExpired);
       window.removeEventListener('auth:permission-denied', handlePermissionDenied);
+      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [queryClient]);
 

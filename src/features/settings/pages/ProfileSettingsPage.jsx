@@ -11,13 +11,14 @@ import Manage2faDialog from '../components/Manage2faDialog';
 import useProfileSettings from '../hooks/useProfileSettings';
 import useSettingsForm from '../hooks/useSettingsForm';
 import { useAuth } from '../../auth/hooks/useAuth';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import { formatSettingsDate } from '../utils/settingsFormatters';
 import { validateRequired, validateEmail } from '../utils/settingsValidators';
 import './ProfileSettingsPage.css';
 
 export default function ProfileSettingsPage() {
   const { setSaveBarProps } = useOutletContext();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
 
   const {
     profile,
@@ -75,8 +76,12 @@ export default function ProfileSettingsPage() {
     validate: customValidate,
   });
 
-  // Sync save bar with layout
+  // Sync save bar with layout — hide on loading or error views
   useEffect(() => {
+    if (isLoading || isError) {
+      setSaveBarProps(null);
+      return;
+    }
     setSaveBarProps({
       isDirty: form.isDirty,
       isSaving: form.isSaving,
@@ -93,7 +98,11 @@ export default function ProfileSettingsPage() {
     form.saveError,
     form.handleSubmit,
     form.handleCancel,
+    isLoading,
+    isError,
   ]);
+
+  useEffect(() => () => setSaveBarProps(null), [setSaveBarProps]);
 
   if (isLoading) {
     return (
@@ -111,10 +120,13 @@ export default function ProfileSettingsPage() {
   }
 
   if (isError) {
+    if ((error?.status ?? error?.response?.status) === 403) {
+      return <AccessDenied featureName="profile settings" role={role} />;
+    }
     return (
       <div className="settings-error-banner">
         <p className="settings-error-banner__text">
-          Failed to load profile settings: {error?.message || 'Server error'}
+          Failed to load profile settings: {error?.userMessage || error?.message || 'Server error'}
         </p>
         <button
           type="button"

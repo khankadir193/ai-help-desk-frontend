@@ -8,12 +8,13 @@ import DigestQuietHoursCard from '../components/DigestQuietHoursCard';
 import useNotificationSettings from '../hooks/useNotificationSettings';
 import useSettingsForm from '../hooks/useSettingsForm';
 import { useAuth } from '../../auth/hooks/useAuth';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import { DEFAULT_NOTIFICATION_EVENTS } from '../utils/settingsConstants';
 import './NotificationsSettingsPage.css';
 
 export default function NotificationsSettingsPage() {
   const { setSaveBarProps } = useOutletContext();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
 
   const {
     notifications,
@@ -102,8 +103,12 @@ export default function NotificationsSettingsPage() {
     [form]
   );
 
-  // Sync save bar with layout
+  // Sync save bar with layout — hide on loading or error views
   useEffect(() => {
+    if (isLoading || isError) {
+      setSaveBarProps(null);
+      return;
+    }
     setSaveBarProps({
       isDirty: form.isDirty,
       isSaving: form.isSaving,
@@ -120,7 +125,11 @@ export default function NotificationsSettingsPage() {
     form.saveError,
     form.handleSubmit,
     form.handleCancel,
+    isLoading,
+    isError,
   ]);
+
+  useEffect(() => () => setSaveBarProps(null), [setSaveBarProps]);
 
   if (isLoading) {
     return (
@@ -137,10 +146,13 @@ export default function NotificationsSettingsPage() {
   }
 
   if (isError) {
+    if ((error?.status ?? error?.response?.status) === 403) {
+      return <AccessDenied featureName="notification settings" role={role} />;
+    }
     return (
       <div className="settings-error-banner">
         <p className="settings-error-banner__text">
-          Failed to load notification settings: {error?.message || 'Server error'}
+          Failed to load notification settings: {error?.userMessage || error?.message || 'Server error'}
         </p>
         <button
           type="button"

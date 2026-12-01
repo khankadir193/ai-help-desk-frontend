@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { can } from '../../../lib/accessControl';
 import { useCategories, useAgentsWithCounts } from '../hooks/useTickets';
 import CustomerFields from './CustomerFields';
 import TagsInput from './TagsInput';
@@ -24,28 +25,20 @@ export default function TicketForm({
 }) {
   const { user, role } = useAuth();
   const isCustomer = role === 'CUSTOMER';
-  const isAgent = role === 'AGENT';
+  const canAssign = !isCustomer && can(user || role, 'assign_reassign_tickets');
+  const canUpdateStatus = !isCustomer && can(user || role, 'update_status');
   const isEditMode = mode === 'edit';
 
   const firstInputRef = useRef(null);
   const subjectInputRef = useRef(null);
 
   const { data: categories = [] } = useCategories();
-  const { data: agents = [] } = useAgentsWithCounts({ enabled: !isCustomer });
+  const { data: agents = [] } = useAgentsWithCounts({ enabled: canAssign });
 
-  // Filter agents for agent role: only Unassigned and Self are permitted
   const availableAgents = useMemo(() => {
-    if (isCustomer) return [];
-    if (isAgent) {
-      const selfMatch = agents.filter((a) => String(a.id) === String(user?.id));
-      if (selfMatch.length > 0) return selfMatch;
-      if (user?.id) {
-        return [{ id: String(user.id), name: user.name || 'Me', open_tickets_count: 0 }];
-      }
-      return [];
-    }
+    if (!canAssign) return [];
     return agents;
-  }, [agents, isAgent, isCustomer, user]);
+  }, [agents, canAssign]);
 
   // Form State
   const initialCustomerName = initialData?.customer_name || (isCustomer ? user?.name : '') || '';
@@ -292,33 +285,35 @@ export default function TicketForm({
         <div className={styles.card}>
           <h3 className={styles.cardTitle}>Ticket settings</h3>
 
-          {/* Status & Priority Row (Staff only) */}
+          {/* Status & Priority Row (Staff only, Status gated by update_status) */}
           {!isCustomer && (
             <div className={styles.settingsRow}>
-              <div className={styles.fieldCol}>
-                <label htmlFor="status-select" className={styles.label}>
-                  Status <span className={styles.required}>*</span>
-                </label>
-                <div className={styles.pillSelectWrapper}>
-                  <StatusPill status={status} />
-                  <span className={styles.pillSelectChevron} aria-hidden="true">
-                    <Icon name="chevron-down" size={16} />
-                  </span>
-                  <select
-                    id="status-select"
-                    className={styles.pillSelectNative}
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    aria-label="Status"
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt.charAt(0) + opt.slice(1).toLowerCase().replace('_', ' ')}
-                      </option>
-                    ))}
-                  </select>
+              {canUpdateStatus && (
+                <div className={styles.fieldCol}>
+                  <label htmlFor="status-select" className={styles.label}>
+                    Status <span className={styles.required}>*</span>
+                  </label>
+                  <div className={styles.pillSelectWrapper}>
+                    <StatusPill status={status} />
+                    <span className={styles.pillSelectChevron} aria-hidden="true">
+                      <Icon name="chevron-down" size={16} />
+                    </span>
+                    <select
+                      id="status-select"
+                      className={styles.pillSelectNative}
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value)}
+                      aria-label="Status"
+                    >
+                      {STATUS_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt.charAt(0) + opt.slice(1).toLowerCase().replace('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className={styles.fieldCol}>
                 <label htmlFor="priority-select" className={styles.label}>
@@ -374,8 +369,8 @@ export default function TicketForm({
             )}
           </div>
 
-          {/* Assigned Agent (Staff only) */}
-          {!isCustomer && (
+          {/* Assigned Agent (gated by assign_reassign_tickets) */}
+          {canAssign && (
             <div className={styles.fieldCol}>
               <label htmlFor="agent-select" className={styles.label}>
                 Assigned agent

@@ -7,8 +7,8 @@ import './PermissionCell.css';
  * values outside this vocabulary with 422, so the two must stay in sync.
  */
 const SCOPE_OPTIONS_MAP = {
-  view_tickets: ['All tickets', 'Assigned tickets', 'Own tickets'],
-  reply_tickets: ['All tickets', 'Assigned tickets', 'Own tickets'],
+  view_tickets: ['All tickets', 'Assigned tickets', 'Own tickets', 'Not allowed'],
+  reply_tickets: ['All tickets', 'Assigned tickets', 'Own tickets', 'Not allowed'],
   update_status: ['All tickets', 'Assigned tickets', 'Own tickets', 'Not allowed'],
   ticket_history: ['All tickets', 'Assigned tickets', 'Own tickets', 'Not allowed'],
   ai_tools: ['All tickets', 'Assigned tickets', 'Own tickets', 'Not allowed'],

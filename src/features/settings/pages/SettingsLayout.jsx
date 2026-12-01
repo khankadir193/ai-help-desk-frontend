@@ -37,7 +37,7 @@ export default function SettingsLayout() {
   const currentTab = useMemo(() => {
     const parts = location.pathname.split('/');
     const tab = parts[2];
-    return TAB_HEADERS[tab] ? tab : 'general';
+    return TAB_HEADERS[tab] ? tab : 'profile';
   }, [location.pathname]);
 
   const headerInfo = TAB_HEADERS[currentTab];

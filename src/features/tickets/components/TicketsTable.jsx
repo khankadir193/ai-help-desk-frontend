@@ -26,7 +26,10 @@ export default function TicketsTable({
   onAssignTo,
   onChangeStatus,
   onOpenDeleteDialog,
+  canAssign = true,
+  canUpdateStatus = true,
   canDelete = false,
+  canBulkActions,
   agents = [],
   isFiltered = false,
   onClearFilters,
@@ -37,6 +40,8 @@ export default function TicketsTable({
   order = 'desc',
   onSortChange,
 }) {
+  const showBulkCheckboxes = canBulkActions !== undefined ? canBulkActions : isStaff;
+  const colCount = 8 + (showBulkCheckboxes ? 1 : 0) + (isStaff ? 1 : 0);
   const selectAllCheckboxRef = useRef(null);
 
   useEffect(() => {
@@ -79,13 +84,15 @@ export default function TicketsTable({
       {isFetching && !isLoading && <div className="tickets-table__progress-bar" />}
 
       {/* Bulk Action Bar (shows on top when items are selected) */}
-      {selectedCount > 0 && (
+      {showBulkCheckboxes && selectedCount > 0 && (
         <BulkActionBar
           selectedCount={selectedCount}
           onClearSelection={onClearSelection}
           onAssignTo={onAssignTo}
           onChangeStatus={onChangeStatus}
           onOpenDeleteDialog={onOpenDeleteDialog}
+          canAssign={canAssign}
+          canUpdateStatus={canUpdateStatus}
           canDelete={canDelete}
           agents={agents}
         />
@@ -96,7 +103,7 @@ export default function TicketsTable({
         <table className="tickets-table">
           <thead>
             <tr className="tickets-table__head-row">
-              {isStaff && (
+              {showBulkCheckboxes && (
                 <th scope="col" className="tickets-table__th tickets-table__th--checkbox">
                   <input
                     ref={selectAllCheckboxRef}
@@ -150,19 +157,19 @@ export default function TicketsTable({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={isStaff ? 10 : 8} className="tickets-table__state-cell">
+                <td colSpan={colCount} className="tickets-table__state-cell">
                   <TicketsSkeleton rowCount={9} />
                 </td>
               </tr>
             ) : isError ? (
               <tr>
-                <td colSpan={isStaff ? 10 : 8} className="tickets-table__state-cell">
+                <td colSpan={colCount} className="tickets-table__state-cell">
                   <TicketsErrorState onRetry={onRetry} />
                 </td>
               </tr>
             ) : tickets.length === 0 ? (
               <tr>
-                <td colSpan={isStaff ? 10 : 8} className="tickets-table__state-cell">
+                <td colSpan={colCount} className="tickets-table__state-cell">
                   <TicketsEmptyState
                     isFiltered={isFiltered}
                     onClearFilters={onClearFilters}
@@ -178,7 +185,7 @@ export default function TicketsTable({
                   ticket={ticket}
                   isSelected={isSelected(ticket.id)}
                   onToggleSelect={onToggleSelect}
-                  isStaff={isStaff}
+                  isStaff={showBulkCheckboxes}
                   showAgentColumn={isStaff}
                 />
               ))

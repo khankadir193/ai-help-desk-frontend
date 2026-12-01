@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTicketComments, useAddComment } from '../hooks/useTickets';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { useTicketPermissions } from '../hooks/useTicketPermissions';
+import { getPermissionScope, hasPermission } from '../../../lib/accessControl';
 import Avatar from '../../../components/Avatar/Avatar';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/Icon/Icon';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
-import { getErrorMessage } from '../../../utils/errorHandler';
+import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
 import styles from './TicketComments.module.css';
 
 const getInitials = (name) => {
@@ -28,9 +30,16 @@ const formatDate = (dateStr) => {
   }
 };
 
-export default function TicketComments({ ticketId, message = '', onMessageChange }) {
-  const { role } = useAuth();
+export default function TicketComments({ ticketId, ticket = null, message = '', onMessageChange }) {
+  const { role, user } = useAuth();
+  const perms = useTicketPermissions(ticket);
   const isStaff = role === 'AGENT' || role === 'ADMIN';
+  const canReply = ticket
+    ? perms.canReply
+    : getPermissionScope(user || role, 'reply_tickets') !== 'NONE';
+  const canPostInternalNote = ticket
+    ? perms.canPostInternalNote
+    : isStaff && hasPermission(user || role, 'internal_notes');
 
   const {
     data: comments = [],
@@ -76,7 +85,7 @@ export default function TicketComments({ ticketId, message = '', onMessageChange
       await addCommentMutation.mutateAsync({
         id: ticketId,
         message: trimmed,
-        isInternal: isStaff && isInternal,
+        isInternal: canPostInternalNote && isInternal,
       });
       onMessageChange?.('');
       setIsInternal(false);
@@ -109,9 +118,11 @@ export default function TicketComments({ ticketId, message = '', onMessageChange
             <Icon name="alert-circle" size={20} />
             <span>{getErrorMessage(error)}</span>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => refetch()}>
-            Retry
-          </Button>
+          {!isForbiddenError(error) && (
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
+              Retry
+            </Button>
+          )}
         </div>
       ) : comments.length === 0 ? (
         <p className={styles.emptyText}>
@@ -148,64 +159,66 @@ export default function TicketComments({ ticketId, message = '', onMessageChange
       )}
 
       {/* Composer */}
-      <form onSubmit={handleSubmit} className={styles.composer} noValidate>
-        {addCommentMutation.isError && (
-          <div className={styles.errorBanner} role="alert">
-            <Icon name="alert-circle" size={18} className={styles.errorBannerIcon} />
-            <span>{getErrorMessage(addCommentMutation.error)}</span>
-          </div>
-        )}
-        {fieldError && (
-          <p className={styles.fieldError} role="alert">
-            {fieldError}
-          </p>
-        )}
-
-        <label htmlFor="ticket-comment-message" className={styles.composerLabel}>
-          Add a comment
-        </label>
-        <textarea
-          id="ticket-comment-message"
-          ref={messageInputRef}
-          className={`${styles.textarea} ${fieldError ? styles.textareaError : ''}`}
-          rows={4}
-          value={message}
-          onChange={(e) => {
-            onMessageChange?.(e.target.value);
-            if (fieldError) setFieldError('');
-          }}
-          placeholder={
-            isStaff
-              ? 'Write a public reply, or select Internal note below...'
-              : 'Write a reply to support...'
-          }
-          disabled={isPending}
-        />
-
-        <div className={styles.composerActions}>
-          {isStaff && (
-            <label className={styles.internalToggle} htmlFor="ticket-comment-internal">
-              <input
-                id="ticket-comment-internal"
-                type="checkbox"
-                checked={isInternal}
-                onChange={(e) => setIsInternal(e.target.checked)}
-                disabled={isPending}
-              />
-              <span>Internal note (not visible to the customer)</span>
-            </label>
+      {canReply && (
+        <form onSubmit={handleSubmit} className={styles.composer} noValidate>
+          {addCommentMutation.isError && (
+            <div className={styles.errorBanner} role="alert">
+              <Icon name="alert-circle" size={18} className={styles.errorBannerIcon} />
+              <span>{getErrorMessage(addCommentMutation.error)}</span>
+            </div>
           )}
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
+          {fieldError && (
+            <p className={styles.fieldError} role="alert">
+              {fieldError}
+            </p>
+          )}
+
+          <label htmlFor="ticket-comment-message" className={styles.composerLabel}>
+            Add a comment
+          </label>
+          <textarea
+            id="ticket-comment-message"
+            ref={messageInputRef}
+            className={`${styles.textarea} ${fieldError ? styles.textareaError : ''}`}
+            rows={4}
+            value={message}
+            onChange={(e) => {
+              onMessageChange?.(e.target.value);
+              if (fieldError) setFieldError('');
+            }}
+            placeholder={
+              canPostInternalNote
+                ? 'Write a public reply, or select Internal note below...'
+                : 'Write a reply...'
+            }
             disabled={isPending}
-            isLoading={isPending}
-          >
-            Post Comment
-          </Button>
-        </div>
-      </form>
+          />
+
+          <div className={styles.composerActions}>
+            {canPostInternalNote && (
+              <label className={styles.internalToggle} htmlFor="ticket-comment-internal">
+                <input
+                  id="ticket-comment-internal"
+                  type="checkbox"
+                  checked={isInternal}
+                  onChange={(e) => setIsInternal(e.target.checked)}
+                  disabled={isPending}
+                />
+                <span>Internal note (not visible to the customer)</span>
+              </label>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              type="submit"
+              disabled={isPending}
+              isLoading={isPending}
+            >
+              Post Comment
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

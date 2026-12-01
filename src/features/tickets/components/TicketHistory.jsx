@@ -3,7 +3,7 @@ import Avatar from '../../../components/Avatar/Avatar';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/Icon/Icon';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
-import { getErrorMessage } from '../../../utils/errorHandler';
+import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
 import styles from './TicketHistory.module.css';
 
 /**
@@ -112,9 +112,11 @@ export default function TicketHistory({ ticketId }) {
             <Icon name="alert-circle" size={20} />
             <span>{getErrorMessage(error)}</span>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => refetch()}>
-            Retry
-          </Button>
+          {!isForbiddenError(error) && (
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
+              Retry
+            </Button>
+          )}
         </div>
       ) : history.length === 0 ? (
         <p className={styles.emptyText}>No history recorded for this ticket yet.</p>

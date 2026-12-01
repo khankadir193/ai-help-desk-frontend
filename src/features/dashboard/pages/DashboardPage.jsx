@@ -9,7 +9,7 @@ import DashboardSkeleton from '../components/DashboardSkeleton/DashboardSkeleton
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/Icon/Icon';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { can } from '../../../lib/accessControl';
+import { can, getPermissionScope } from '../../../lib/accessControl';
 import { useDashboard } from '../hooks/useDashboard';
 import timeAgo from '../../../utils/relativeTime';
 import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
@@ -83,7 +83,11 @@ const mapTicketToRecent = (ticket, index) => {
 };
 
 export default function DashboardPage() {
-  const { user, role } = useAuth();
+  const { user, role, isLoading: authLoading } = useAuth();
+  const actor = user || role;
+  const authReady = !authLoading && Boolean(user);
+  const canReports = authReady && can(actor, 'reports_analytics');
+  const reportsScope = canReports ? getPermissionScope(actor, 'view_reports') : 'NONE';
 
   // ── Date range filter (YYYY-MM-DD strings, UTC) ───────────────────────────
   const [startDate, setStartDate] = useState(null);
@@ -106,7 +110,7 @@ export default function DashboardPage() {
     error,
     isFetching,
     refetch,
-  } = useDashboard(filters);
+  } = useDashboard(filters, { enabled: authReady, scopeKey: reportsScope });
 
   const greetingTitle = getGreeting(user?.name);
 
@@ -143,8 +147,8 @@ export default function DashboardPage() {
   const totalItems    = Number(pagination.total_items) || 0;
   const currentPage   = Number(pagination.page) || page;
 
-  // ── Loading skeleton ──────────────────────────────────────────────────────
-  if ((isLoading && !dashboard) || (!dashboard && !isError)) {
+  // ── Loading skeleton (wait for /me before revealing gated cards) ──────────
+  if (!authReady || (isLoading && !dashboard) || (!dashboard && !isError)) {
     return (
       <DashboardSkeleton
         greetingTitle={greetingTitle}
@@ -152,7 +156,7 @@ export default function DashboardPage() {
         startDate={startDate}
         endDate={endDate}
         onDateChange={handleDateChange}
-        effectiveRole={effectiveRole}
+        showTeamTable={canReports}
       />
     );
   }
@@ -188,13 +192,29 @@ export default function DashboardPage() {
   const rawRecent     = Array.isArray(dashboard.recent_tickets) ? dashboard.recent_tickets : [];
   const recentTickets = rawRecent.slice(0, RECENT_LIMIT);
 
-  const isAdmin       = effectiveRole === 'ADMIN';
-  const showTeamTable = isAdmin && can(user, 'reports_analytics');
-  const agentWorkload = Array.isArray(dashboard.agent_workload) ? dashboard.agent_workload : [];
-  const teamRows      = agentWorkload.slice(0, TEAM_ROW_LIMIT);
-  const teamTitle     = agentWorkload.length > TEAM_ROW_LIMIT
-    ? `Team performance · top ${TEAM_ROW_LIMIT}`
-    : 'Team performance';
+  const viewScope        = getPermissionScope(actor, 'view_tickets');
+  const hasWorkloadArray = Array.isArray(dashboard.agent_workload);
+  const agentWorkload    = hasWorkloadArray ? dashboard.agent_workload : [];
+  const isOwnReportScope = reportsScope === 'OWN';
+  const showTeamTable    = canReports && (hasWorkloadArray || isFetching);
+  const teamRows         = isOwnReportScope
+    ? agentWorkload
+    : agentWorkload.slice(0, TEAM_ROW_LIMIT);
+  const teamTitle        = isOwnReportScope
+    ? 'Your performance'
+    : agentWorkload.length > TEAM_ROW_LIMIT
+      ? `Team performance · top ${TEAM_ROW_LIMIT}`
+      : 'Team performance';
+  const teamMeta         = isOwnReportScope
+    ? 'Own scope'
+    : agentWorkload.length > TEAM_ROW_LIMIT
+      ? `${teamRows.length} of ${agentWorkload.length} agents`
+      : agentWorkload.length > 0
+        ? `${agentWorkload.length} ${agentWorkload.length === 1 ? 'agent' : 'agents'}`
+        : '';
+  const teamEmptyText    = isOwnReportScope
+    ? 'No performance data available for your account.'
+    : 'No agents registered yet.';
 
   // KPI cards — every value comes from the scoped dashboard payload.
   const kpiCards = [
@@ -204,14 +224,14 @@ export default function DashboardPage() {
       value: statusCounts.OPEN ?? 0,
       context: 'Current backlog',
     },
-    ...(effectiveRole === 'AGENT'
-      ? []
-      : [{
+    ...(viewScope === 'ALL'
+      ? [{
           key: 'unassigned',
           label: 'Unassigned',
           value: dashboard.unassigned_count ?? 0,
           context: 'Open or in progress',
-        }]),
+        }]
+      : []),
     {
       key: 'in_prog',
       label: 'In progress',
@@ -224,7 +244,7 @@ export default function DashboardPage() {
       value: statusCounts.RESOLVED ?? 0,
       context: 'Current resolved state',
     },
-    ...(effectiveRole === 'AGENT'
+    ...(viewScope !== 'ALL' && effectiveRole === 'AGENT'
       ? [{
           key: 'closed',
           label: 'Closed tickets',
@@ -332,8 +352,11 @@ export default function DashboardPage() {
           <TeamTable
             data={teamRows}
             title={teamTitle}
-            emptyText="No agents registered yet."
-            isLoading={isFetching && !agentWorkload.length}
+            metaText={teamMeta}
+            scope={reportsScope}
+            emptyText={teamEmptyText}
+            isLoading={isFetching && !hasWorkloadArray}
+            onRetry={() => refetch()}
           />
         )}
       </section>

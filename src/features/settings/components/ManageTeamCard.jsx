@@ -28,10 +28,10 @@ export default function ManageTeamCard({ team }) {
         </div>
       </div>
 
-      <div className="settings-divider" />
-
       {canManageMembers && (
         <>
+          <div className="settings-divider" />
+
           <div className="manage-team__actions">
             <button
               type="button"

@@ -50,12 +50,18 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
     }
   };
 
-  const isInternal = activeTab === 'internal' && isStaff;
+  const effectiveTab =
+    !canReply && canPostInternalNote
+      ? 'internal'
+      : canReply && !canPostInternalNote
+      ? 'reply'
+      : activeTab;
+  const isInternal = effectiveTab === 'internal' && canPostInternalNote;
   const isPending = addCommentMutation.isPending;
   const isSendDisabled =
     !message.trim() ||
     isPending ||
-    (hasDraftLoaded && !reviewedDraft && activeTab === 'reply');
+    (hasDraftLoaded && !reviewedDraft && effectiveTab === 'reply');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -123,9 +129,9 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
       <form onSubmit={handleSubmit} className={styles.formContainer}>
         <div className={styles.labelRow}>
           <span className={styles.fieldLabel}>
-            {hasDraftLoaded && activeTab === 'reply'
+            {hasDraftLoaded && effectiveTab === 'reply'
               ? 'AI-assisted draft · editable'
-              : activeTab === 'internal'
+              : effectiveTab === 'internal'
               ? 'Internal team note · private'
               : 'Your reply'}
           </span>
@@ -154,7 +160,7 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
           )}
         </div>
 
-        {hasDraftLoaded && activeTab === 'reply' && (
+        {hasDraftLoaded && effectiveTab === 'reply' && (
           <label className={styles.checkboxLabel}>
             <input
               type="checkbox"

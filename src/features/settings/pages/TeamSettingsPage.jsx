@@ -9,6 +9,7 @@ import useTeamSettings from '../hooks/useTeamSettings';
 import useSettingsForm from '../hooks/useSettingsForm';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { can } from '../../../lib/accessControl';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import {
   TICKET_PRIORITIES,
   ASSIGNMENT_METHODS,
@@ -19,7 +20,7 @@ import './TeamSettingsPage.css';
 export default function TeamSettingsPage() {
   const { setSaveBarProps } = useOutletContext();
   const { role, user } = useAuth();
-  const isAdmin = role === 'ADMIN' || user?.permissions?.billing_security_settings === 'Allowed';
+  const isAdmin = can(user || role, 'workspace_settings');
 
   const {
     team,
@@ -60,8 +61,12 @@ export default function TeamSettingsPage() {
     onSave: handleSave,
   });
 
-  // Sync save bar with layout
+  // Sync save bar with layout — hide on read-only, loading, or error views
   useEffect(() => {
+    if (!isAdmin || isLoading || isError) {
+      setSaveBarProps(null);
+      return;
+    }
     setSaveBarProps({
       isDirty: form.isDirty,
       isSaving: form.isSaving,
@@ -69,7 +74,6 @@ export default function TeamSettingsPage() {
       saveError: form.saveError,
       onSave: form.handleSubmit,
       onCancel: form.handleCancel,
-      disabled: !isAdmin,
     });
   }, [
     setSaveBarProps,
@@ -80,7 +84,11 @@ export default function TeamSettingsPage() {
     form.handleSubmit,
     form.handleCancel,
     isAdmin,
+    isLoading,
+    isError,
   ]);
+
+  useEffect(() => () => setSaveBarProps(null), [setSaveBarProps]);
 
   if (isLoading) {
     return (
@@ -97,10 +105,13 @@ export default function TeamSettingsPage() {
   }
 
   if (isError) {
+    if ((error?.status ?? error?.response?.status) === 403) {
+      return <AccessDenied featureName="team settings" role={role} />;
+    }
     return (
       <div className="settings-error-banner">
         <p className="settings-error-banner__text">
-          Failed to load team settings: {error?.message || 'Server error'}
+          Failed to load team settings: {error?.userMessage || error?.message || 'Server error'}
         </p>
         <button
           type="button"
@@ -207,17 +218,19 @@ export default function TeamSettingsPage() {
             <span className="team-settings__admin-managed">Admin managed</span>
           </div>
 
-          <div className="settings-divider" />
-
           {can(user, 'roles_permissions') && (
-            <div className="team-settings__link-row">
-              <span className="settings-muted-note">
-                Review role access in member administration.
-              </span>
-              <Link to="/team/roles" className="settings-link">
-                Roles & permissions
-              </Link>
-            </div>
+            <>
+              <div className="settings-divider" />
+
+              <div className="team-settings__link-row">
+                <span className="settings-muted-note">
+                  Review role access in member administration.
+                </span>
+                <Link to="/team/roles" className="settings-link">
+                  Roles & permissions
+                </Link>
+              </div>
+            </>
           )}
         </SettingsCard>
       </div>

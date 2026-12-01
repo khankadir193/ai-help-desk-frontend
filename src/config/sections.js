@@ -121,8 +121,8 @@ export const SECTIONS_CONFIG = {
         key: 'categories',
         label: 'Categories',
         path: '/knowledge-base/categories',
-        // Categories requires Publish & edit or Draft only (not allowed for View only)
-        permission: 'kb-editor',
+        // Categories management requires Publish & edit
+        permission: 'kb-publish',
       },
     ],
     subRoutes: [
@@ -319,12 +319,15 @@ export function canOpenPath(path, userOrRole) {
   const searchParams = new URLSearchParams(searchStr || '');
   const tab = searchParams.get('tab');
 
-  // 1. Tickets tab checks
-  if (pathname === '/tickets' && tab) {
-    const tabEntry = SECTIONS_CONFIG.tickets.pages.find((p) => p.tab === tab);
-    if (tabEntry) {
-      return isPageAccessible(tabEntry, userOrRole);
+  // 1. Tickets landing & tab checks
+  if (pathname === '/tickets') {
+    if (tab) {
+      const tabEntry = SECTIONS_CONFIG.tickets.pages.find((p) => p.tab === tab);
+      if (tabEntry) {
+        return isPageAccessible(tabEntry, userOrRole);
+      }
     }
+    return getAccessiblePages('tickets', userOrRole).length > 0;
   }
 
   // 2. Exact match against pages in any section

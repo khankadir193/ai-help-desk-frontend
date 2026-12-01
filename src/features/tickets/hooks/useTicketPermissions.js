@@ -16,7 +16,6 @@ export function useTicketPermissions(ticket) {
     const isStaff = isAdmin || isAgent;
 
     const isClosed = ticket?.status === 'CLOSED';
-    const isOpen = ticket?.status === 'OPEN';
 
     const isAssignee =
       Boolean(ticket?.assigned_agent?.id && user?.id) &&
@@ -26,6 +25,7 @@ export function useTicketPermissions(ticket) {
       String(ticket.customer.id) === String(user.id);
 
     // Live matrix scopes & permissions (no hardcoded role bypasses)
+    const viewScope = getPermissionScope(user, 'view_tickets');
     const replyScope = getPermissionScope(user, 'reply_tickets');
     const statusScope = getPermissionScope(user, 'update_status');
     const historyScope = getPermissionScope(user, 'ticket_history');
@@ -51,13 +51,17 @@ export function useTicketPermissions(ticket) {
       canReply: !isClosed && replyScope !== 'NONE' && (replyScope === 'ALL' || (replyScope === 'ASSIGNED' && isAssignee) || (replyScope === 'OWN' && isOwner)),
       canPostInternalNote: internalNotesAllowed && !isClosed,
       canUpdateStatus: !isClosed && statusScope !== 'NONE' && (statusScope === 'ALL' || (statusScope === 'ASSIGNED' && isAssignee) || (statusScope === 'OWN' && isOwner)),
-      canAssign: !isClosed && canAssignAllowed && (isAssignee || !ticket?.assigned_agent || isAdmin),
-      canAssignAnywhere: canAssignAllowed && isStaff,
+      canAssign: !isClosed && canAssignAllowed,
+      canManageAssignment: canAssignAllowed,
+      canAssignAnywhere: canAssignAllowed,
       canDelete: isAdmin,
       canExport: isStaff && !isCustomer,
 
-      // Edit permissions
-      canEdit: !isClosed && (isAdmin || (isAgent && isAssignee) || (isCustomer && isOwner && isOpen)),
+      // Edit permissions (aligned with route guard ticket_edit: non-customer with ticket scope)
+      canEdit:
+        !isClosed &&
+        !isCustomer &&
+        (viewScope === 'ALL' || (viewScope === 'ASSIGNED' && isAssignee)),
       canEditCustomerFields: !isCustomer,
     };
   }, [normalizedRole, user, ticket]);

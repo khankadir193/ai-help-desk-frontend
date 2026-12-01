@@ -10,6 +10,8 @@ export default function BulkActionBar({
   onAssignTo,
   onChangeStatus,
   onOpenDeleteDialog,
+  canAssign = true,
+  canUpdateStatus = true,
   canDelete = false,
   agents = [],
 }) {
@@ -37,52 +39,56 @@ export default function BulkActionBar({
         </label>
 
         {/* Assign to... */}
-        <div className="bulk-action-bar__dropdown-wrapper">
-          <button
-            ref={assignBtnRef}
-            type="button"
-            className="bulk-action-bar__btn"
-            onClick={() => {
-              setIsAssignOpen((prev) => !prev);
-              setIsStatusOpen(false);
-            }}
-            aria-expanded={isAssignOpen}
-          >
-            <Icon name="user" size={15} />
-            <span>Assign to...</span>
-            <Icon name="chevron-down" size={14} />
-          </button>
-          <AssignMenu
-            isOpen={isAssignOpen}
-            onClose={() => setIsAssignOpen(false)}
-            agents={agents}
-            onSelectAgent={onAssignTo}
-            triggerRef={assignBtnRef}
-          />
-        </div>
+        {canAssign && (
+          <div className="bulk-action-bar__dropdown-wrapper">
+            <button
+              ref={assignBtnRef}
+              type="button"
+              className="bulk-action-bar__btn"
+              onClick={() => {
+                setIsAssignOpen((prev) => !prev);
+                setIsStatusOpen(false);
+              }}
+              aria-expanded={isAssignOpen}
+            >
+              <Icon name="user" size={15} />
+              <span>Assign to...</span>
+              <Icon name="chevron-down" size={14} />
+            </button>
+            <AssignMenu
+              isOpen={isAssignOpen}
+              onClose={() => setIsAssignOpen(false)}
+              agents={agents}
+              onSelectAgent={onAssignTo}
+              triggerRef={assignBtnRef}
+            />
+          </div>
+        )}
 
         {/* Change status */}
-        <div className="bulk-action-bar__dropdown-wrapper">
-          <button
-            ref={statusBtnRef}
-            type="button"
-            className="bulk-action-bar__btn"
-            onClick={() => {
-              setIsStatusOpen((prev) => !prev);
-              setIsAssignOpen(false);
-            }}
-            aria-expanded={isStatusOpen}
-          >
-            <Icon name="tag" size={15} />
-            <span>Change status</span>
-            <Icon name="chevron-down" size={14} />
-          </button>
-          <ChangeStatusMenu
-            isOpen={isStatusOpen}
-            onClose={() => setIsStatusOpen(false)}
-            onSelectStatus={onChangeStatus}
-          />
-        </div>
+        {canUpdateStatus && (
+          <div className="bulk-action-bar__dropdown-wrapper">
+            <button
+              ref={statusBtnRef}
+              type="button"
+              className="bulk-action-bar__btn"
+              onClick={() => {
+                setIsStatusOpen((prev) => !prev);
+                setIsAssignOpen(false);
+              }}
+              aria-expanded={isStatusOpen}
+            >
+              <Icon name="tag" size={15} />
+              <span>Change status</span>
+              <Icon name="chevron-down" size={14} />
+            </button>
+            <ChangeStatusMenu
+              isOpen={isStatusOpen}
+              onClose={() => setIsStatusOpen(false)}
+              onSelectStatus={onChangeStatus}
+            />
+          </div>
+        )}
 
         {/* Delete (Admin only) */}
         {canDelete && (

@@ -18,7 +18,7 @@ import {
 import { ticketService } from '../tickets/services/ticketService';
 import { kbService } from '../knowledge-base/services/kbService';
 import { useAuth } from '../auth/hooks/useAuth';
-import { hasPermission } from '../../lib/accessControl';
+import { can, hasPermission } from '../../lib/accessControl';
 import Icon from '../../components/Icon/Icon';
 import Spinner from '../../components/feedback/Spinner/Spinner';
 import AccessDenied from '../../components/AccessDenied/AccessDenied';
@@ -81,8 +81,8 @@ export default function AiAssistantPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { role, user } = useAuth();
-  const isStaff = role === 'AGENT' || role === 'ADMIN';
-  const canViewInternalNotes = (role === 'ADMIN' || hasPermission(user, 'internal_notes')) && role !== 'CUSTOMER';
+  const canUseAi = can(user || role, 'ai_tools');
+  const canViewInternalNotes = role !== 'CUSTOMER' && hasPermission(user || role, 'internal_notes');
 
   // URL state override for inspection/testing (?state=ready|loading|error|unavailable)
   const forcedState = searchParams.get('state');
@@ -172,39 +172,43 @@ export default function AiAssistantPage() {
 
     let isSubscribed = true;
     const fetchRelated = async () => {
-      try {
-        const kbResponse = await kbService.listArticles({
-          status: 'PUBLISHED',
-          categoryId: ticket.category_id || undefined,
-        });
-        if (isSubscribed) {
-          const articles =
-            kbResponse?.items ??
-            kbResponse?.articles ??
-            (Array.isArray(kbResponse) ? kbResponse : []);
-          if (articles.length > 0) {
-            setRecommendedKb(articles.slice(0, 3));
+      if (can(user || role, 'knowledge_base')) {
+        try {
+          const kbResponse = await kbService.listArticles({
+            status: 'PUBLISHED',
+            categoryId: ticket.category_id || undefined,
+          });
+          if (isSubscribed) {
+            const articles =
+              kbResponse?.items ??
+              kbResponse?.articles ??
+              (Array.isArray(kbResponse) ? kbResponse : []);
+            if (articles.length > 0) {
+              setRecommendedKb(articles.slice(0, 3));
+            }
           }
+        } catch {
+          // Keep realistic fallback matching reference
         }
-      } catch {
-        // Keep realistic fallback matching reference
       }
 
-      try {
-        const ticketsResponse = await ticketService.listTickets({
-          category_id: ticket.category_id || undefined,
-          limit: 5,
-        });
-        if (isSubscribed) {
-          const list = (ticketsResponse?.tickets ?? []).filter(
-            (t) => String(t.id) !== String(ticket.id)
-          );
-          if (list.length > 0) {
-            setSimilarTickets(list.slice(0, 2));
+      if (can(user || role, 'view_tickets')) {
+        try {
+          const ticketsResponse = await ticketService.listTickets({
+            category_id: ticket.category_id || undefined,
+            limit: 5,
+          });
+          if (isSubscribed) {
+            const list = (ticketsResponse?.tickets ?? []).filter(
+              (t) => String(t.id) !== String(ticket.id)
+            );
+            if (list.length > 0) {
+              setSimilarTickets(list.slice(0, 2));
+            }
           }
+        } catch {
+          // Keep realistic fallback matching reference
         }
-      } catch {
-        // Keep realistic fallback matching reference
       }
     };
 
@@ -212,7 +216,7 @@ export default function AiAssistantPage() {
     return () => {
       isSubscribed = false;
     };
-  }, [ticket]);
+  }, [ticket, user, role]);
 
   /** Core generation runner - aborts previous in-flight requests and executes safely. */
   const runGeneration = useCallback(async () => {
@@ -262,10 +266,10 @@ export default function AiAssistantPage() {
   // Initial trigger for generation if no cached suggestions exist
   const hasAutoTriggeredRef = useRef(false);
   useEffect(() => {
-    if (!ticket || !isStaff || forcedState || hasCachedSuggestions || hasAutoTriggeredRef.current) return;
+    if (!ticket || !canUseAi || forcedState || hasCachedSuggestions || hasAutoTriggeredRef.current) return;
     hasAutoTriggeredRef.current = true;
     runGeneration();
-  }, [ticket, isStaff, forcedState, hasCachedSuggestions, runGeneration]);
+  }, [ticket, canUseAi, forcedState, hasCachedSuggestions, runGeneration]);
 
   // Actions
   const handleCancelGeneration = () => {

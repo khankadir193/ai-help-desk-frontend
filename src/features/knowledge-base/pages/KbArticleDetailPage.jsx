@@ -12,6 +12,8 @@ import { useArticle } from '../hooks/useArticle';
 import { useDelayedSkeleton } from '../hooks/useDelayedSkeleton';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccess } from '../../../lib/accessControl';
+import AccessDenied from '../../../components/AccessDenied/AccessDenied';
+import { isForbiddenError } from '../../../utils/errorHandler';
 import './KbArticleDetailPage.css';
 
 export default function KbArticleDetailPage() {
@@ -62,6 +64,14 @@ export default function KbArticleDetailPage() {
   }
 
   if (isError || !article) {
+    if (isError && isForbiddenError(error)) {
+      return (
+        <main className="kb-page kb-detail-page" aria-label="Article Details">
+          <AccessDenied featureName="this article" role={role} />
+        </main>
+      );
+    }
+
     return (
       <main className="kb-page kb-detail-page" aria-label="Article Details">
         <Breadcrumbs items={breadcrumbItems} />
