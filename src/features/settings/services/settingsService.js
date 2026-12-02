@@ -65,7 +65,7 @@ export const settingsService = {
   },
 
   revokeOtherSessions: async () => {
-    const res = await apiClient.post(API_ENDPOINTS.SETTINGS.SESSIONS_REVOKE_OTHERS);
+    const res = await apiClient.post(API_ENDPOINTS.SETTINGS.SESSIONS_REVOKE_OTHERS, {});
     return res?.data ?? res;
   },
 

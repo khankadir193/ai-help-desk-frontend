@@ -5,7 +5,9 @@ import Button from '../../../../components/ui/Button/Button';
 import './AiWritingHelp.css';
 
 export default function AiWritingHelp({
-  suggestion = 'Remind readers to save new backup codes after recovery.',
+  suggestion = '',
+  isAiGenerated = false,
+  error = null,
   onInsertSuggestion,
   isLoading = false,
 }) {
@@ -28,6 +30,7 @@ export default function AiWritingHelp({
   }
 
   const handleInsert = () => {
+    if (!suggestion) return;
     onInsertSuggestion?.(suggestion);
     setIsPreviewOpen(false);
   };
@@ -41,23 +44,33 @@ export default function AiWritingHelp({
             <Icon name="sparkle" size={16} className="kb-ai-icon" />
             <span className="kb-ai-card__title">AI writing help</span>
           </div>
-          <span className="kb-ai-pill">AI-generated</span>
+          {suggestion && (
+            <span className="kb-ai-pill">
+              {isAiGenerated ? 'AI-generated' : 'Suggested tip'}
+            </span>
+          )}
         </div>
 
         {/* Suggestion Bubble */}
         <div className="kb-ai-bubble">
           {isLoading ? (
             <p className="kb-ai-bubble__loading">Generating writing recommendation...</p>
-          ) : (
+          ) : error ? (
+            <p className="kb-ai-bubble__loading" role="alert">{error}</p>
+          ) : suggestion ? (
             <p className="kb-ai-bubble__text">
-              <strong>AI suggestion:</strong> {suggestion}
+              <strong>{isAiGenerated ? 'AI suggestion:' : 'Suggestion:'}</strong> {suggestion}
+            </p>
+          ) : (
+            <p className="kb-ai-bubble__loading">
+              Enter an article title to generate a writing suggestion.
             </p>
           )}
         </div>
 
         {/* Notice */}
         <p className="kb-ai-card__notice">
-          AI-generated · Review before inserting. Never auto-published.
+          {isAiGenerated ? 'AI-generated · ' : ''}Review before inserting. Never auto-published.
         </p>
 
         {/* Action Buttons */}

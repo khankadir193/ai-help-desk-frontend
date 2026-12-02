@@ -211,32 +211,52 @@ export const ticketService = {
   /**
    * AI endpoints (dedicated 30s timeout as per rule)
    */
-  classifyTicket: async (ticketId) => {
-    const response = await apiClient.post(API_ENDPOINTS.AI.CLASSIFY(ticketId), null, {
-      timeout: 30000,
-    });
+  classifyTicket: async (ticketId, options = {}) => {
+    const response = await apiClient.post(
+      API_ENDPOINTS.AI.CLASSIFY(ticketId),
+      {},
+      { timeout: 30000, signal: options?.signal },
+    );
     return response?.data?.suggestion ?? response?.suggestion ?? response;
   },
 
-  suggestPriority: async (ticketId) => {
-    const response = await apiClient.post(API_ENDPOINTS.AI.PRIORITY(ticketId), null, {
-      timeout: 30000,
-    });
+  suggestPriority: async (ticketId, options = {}) => {
+    const response = await apiClient.post(
+      API_ENDPOINTS.AI.PRIORITY(ticketId),
+      {},
+      { timeout: 30000, signal: options?.signal },
+    );
     return response?.data?.suggestion ?? response?.suggestion ?? response;
   },
 
-  generateReplyDraft: async (ticketId) => {
-    const response = await apiClient.post(API_ENDPOINTS.AI.REPLY_DRAFT(ticketId), null, {
-      timeout: 30000,
-    });
+  generateReplyDraft: async (ticketId, options = {}) => {
+    const response = await apiClient.post(
+      API_ENDPOINTS.AI.REPLY_DRAFT(ticketId),
+      {},
+      { timeout: 30000, signal: options?.signal },
+    );
     return response?.data?.suggestion ?? response?.suggestion ?? response;
   },
 
-  generateSummary: async (ticketId) => {
-    const response = await apiClient.post(API_ENDPOINTS.AI.SUMMARY(ticketId), null, {
-      timeout: 30000,
-    });
+  generateSummary: async (ticketId, options = {}) => {
+    const response = await apiClient.post(
+      API_ENDPOINTS.AI.SUMMARY(ticketId),
+      {},
+      { timeout: 30000, signal: options?.signal },
+    );
     return response?.data?.suggestion ?? response?.suggestion ?? response;
+  },
+
+  checkAiHealth: async (options = {}) => {
+    try {
+      const response = await apiClient.get(API_ENDPOINTS.AI.HEALTH, {
+        signal: options?.signal,
+      });
+      const data = response?.data ?? response;
+      return Boolean(data?.available);
+    } catch {
+      return false;
+    }
   },
 };
 

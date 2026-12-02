@@ -3,14 +3,16 @@ import './AgentPreviewCard.css';
 
 export default function AgentPreviewCard({
   previewText,
+  isAiGenerated,
   isLoading = false,
   onRefresh,
   disabled = false,
 }) {
   const fallbackText =
-    'Hi Sarah, thanks for reaching out. You can download your invoice from Settings → Billing. Let me know if you need help finding it.';
+    'Hi, thanks for reaching out. You can download your invoice from Settings → Billing. Let me know if you need help finding it.';
 
   const displayText = previewText || fallbackText;
+  const showAiBadge = Boolean(previewText) && isAiGenerated === true;
 
   return (
     <div className="agent-preview-wrapper">
@@ -22,7 +24,9 @@ export default function AgentPreviewCard({
             <Icon name="sparkle" size={16} className="agent-preview-card__sparkle" />
             <span className="agent-preview-card__title">Suggested reply</span>
           </div>
-          <span className="agent-preview-card__pill">AI-generated</span>
+          <span className="agent-preview-card__pill">
+            {showAiBadge ? 'AI-generated' : 'Sample preview'}
+          </span>
         </div>
 
         <div className="agent-preview-card__bubble">
@@ -35,7 +39,9 @@ export default function AgentPreviewCard({
 
         <div className="agent-preview-card__footer">
           <span className="agent-preview-card__review-note">
-            AI-generated · Human review required. Never auto-sent.
+            {showAiBadge
+              ? 'AI-generated · Human review required. Never auto-sent.'
+              : 'Sample fallback preview (AI provider unavailable) · Human review required.'}
           </span>
 
           <div className="agent-preview-card__actions">

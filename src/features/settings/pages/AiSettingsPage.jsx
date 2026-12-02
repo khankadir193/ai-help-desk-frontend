@@ -208,6 +208,7 @@ export default function AiSettingsPage() {
 
         <AgentPreviewCard
           previewText={previewData?.suggested_reply}
+          isAiGenerated={previewData?.is_ai_generated}
           isLoading={isPreviewLoading}
           onRefresh={refetchPreview}
           disabled={isAiDisabled}

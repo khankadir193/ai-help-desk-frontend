@@ -25,7 +25,7 @@ export const notificationService = {
    * @returns {Promise<Object>}
    */
   markAsRead: async (id) => {
-    const response = await apiClient.patch(API_ENDPOINTS.NOTIFICATIONS.MARK_READ(id));
+    const response = await apiClient.patch(API_ENDPOINTS.NOTIFICATIONS.MARK_READ(id), {});
     return response?.data?.notification ?? response?.notification ?? null;
   },
 
@@ -34,7 +34,7 @@ export const notificationService = {
    * @returns {Promise<{ count: number }>}
    */
   markAllAsRead: async () => {
-    const response = await apiClient.patch(API_ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ);
+    const response = await apiClient.patch(API_ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ, {});
     return response?.data ?? response ?? { count: 0 };
   },
 };

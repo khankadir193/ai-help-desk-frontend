@@ -14,6 +14,7 @@ import { useKbCategories } from '../hooks/useCategories';
 import { useDelayedSkeleton } from '../hooks/useDelayedSkeleton';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccess } from '../../../lib/accessControl';
+import { getErrorMessage } from '../../../utils/errorHandler';
 import kbService from '../services/kbService';
 import './KbArticleEditorPage.css';
 
@@ -27,9 +28,9 @@ export default function KbArticleEditorPage({ mode: propMode }) {
   const { article: initialArticle, isLoading: isLoadingArticle } = useArticle(id);
   const { categories = [], authors = [] } = useKbCategories();
 
-  const [aiSuggestion, setAiSuggestion] = useState(
-    'Clarify that pending authorizations are not duplicate payments and provide expected bank clearance timelines.'
-  );
+  const [aiSuggestion, setAiSuggestion] = useState('');
+  const [isAiGenerated, setIsAiGenerated] = useState(false);
+  const [aiError, setAiError] = useState(null);
   const [isLoadingAi, setIsLoadingAi] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
 
@@ -56,25 +57,35 @@ export default function KbArticleEditorPage({ mode: propMode }) {
   // Fetch AI suggestion when title or content changes (debounced)
   useEffect(() => {
     if (formData.title && formData.title.length > 5) {
+      let cancelled = false;
       const timer = setTimeout(async () => {
         try {
           setIsLoadingAi(true);
+          setAiError(null);
           const res = await kbService.generateAiSuggestion({
             title: formData.title,
             summary: formData.summary,
             content: formData.content,
           });
-          if (res?.suggestion) {
+          if (!cancelled && res?.suggestion) {
             setAiSuggestion(res.suggestion);
+            setIsAiGenerated(Boolean(res.is_ai_generated));
           }
-        } catch {
-          // Keep default
+        } catch (err) {
+          if (!cancelled) {
+            setAiError(getErrorMessage(err));
+          }
         } finally {
-          setIsLoadingAi(false);
+          if (!cancelled) {
+            setIsLoadingAi(false);
+          }
         }
       }, 1500);
 
-      return () => clearTimeout(timer);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
     }
   }, [formData.title, formData.summary, formData.content]);
 
@@ -190,6 +201,8 @@ export default function KbArticleEditorPage({ mode: propMode }) {
 
           <AiWritingHelp
             suggestion={aiSuggestion}
+            isAiGenerated={isAiGenerated}
+            error={aiError}
             isLoading={isLoadingAi}
             onInsertSuggestion={handleInsertSuggestion}
           />

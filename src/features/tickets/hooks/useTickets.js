@@ -295,7 +295,7 @@ export function useAiSummary(id) {
 export function useClassifyTicket() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id }) => ticketService.classifyTicket(id),
+    mutationFn: ({ id, signal }) => ticketService.classifyTicket(id, { signal }),
     onSuccess: (suggestion, variables) => {
       if (variables?.id != null) {
         queryClient.setQueryData(AI_CLASSIFICATION_KEY(variables.id), suggestion);
@@ -307,7 +307,7 @@ export function useClassifyTicket() {
 export function useSuggestTicketPriority() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id }) => ticketService.suggestPriority(id),
+    mutationFn: ({ id, signal }) => ticketService.suggestPriority(id, { signal }),
     onSuccess: (suggestion, variables) => {
       if (variables?.id != null) {
         queryClient.setQueryData(AI_PRIORITY_KEY(variables.id), suggestion);
@@ -319,7 +319,7 @@ export function useSuggestTicketPriority() {
 export function useGenerateReplyDraft() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id }) => ticketService.generateReplyDraft(id),
+    mutationFn: ({ id, signal }) => ticketService.generateReplyDraft(id, { signal }),
     onSuccess: (suggestion, variables) => {
       if (variables?.id != null) {
         queryClient.setQueryData(AI_REPLY_DRAFT_KEY(variables.id), suggestion);
@@ -331,7 +331,7 @@ export function useGenerateReplyDraft() {
 export function useGenerateSummary() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id }) => ticketService.generateSummary(id),
+    mutationFn: ({ id, signal }) => ticketService.generateSummary(id, { signal }),
     onSuccess: (suggestion, variables) => {
       if (variables?.id != null) {
         queryClient.setQueryData(AI_SUMMARY_KEY(variables.id), suggestion);

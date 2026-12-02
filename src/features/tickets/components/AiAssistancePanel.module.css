@@ -80,3 +80,18 @@
   color: #64748B;
   font-style: italic;
 }
+
+.listSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.compactList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #334155;
+}

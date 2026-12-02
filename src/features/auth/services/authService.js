@@ -65,7 +65,7 @@ export const authService = {
    * @returns {Promise<Object>} response status
    */
   logout: async () => {
-    const response = await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT);
+    const response = await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT, {});
     return response;
   },
 };

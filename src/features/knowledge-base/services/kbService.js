@@ -31,7 +31,7 @@ export const kbService = {
   },
 
   publishArticle: async (id) => {
-    const res = await apiClient.post(API_ENDPOINTS.KB.PUBLISH_ARTICLE(id));
+    const res = await apiClient.post(API_ENDPOINTS.KB.PUBLISH_ARTICLE(id), {});
     return res?.data ?? res;
   },
 

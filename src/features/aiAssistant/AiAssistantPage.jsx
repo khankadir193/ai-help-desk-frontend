@@ -17,6 +17,10 @@ import {
 } from '../tickets/hooks/useTickets';
 import { ticketService } from '../tickets/services/ticketService';
 import { kbService } from '../knowledge-base/services/kbService';
+import {
+  normalizeAiSummaryResult,
+  rankKbArticlesForTicket,
+} from '../tickets/utils/aiAdapters';
 import { useAuth } from '../auth/hooks/useAuth';
 import { can, hasPermission } from '../../lib/accessControl';
 import Icon from '../../components/Icon/Icon';
@@ -29,14 +33,15 @@ import Toast from './components/Toast';
 import styles from './AiAssistantPage.module.css';
 
 const formatInitials = (name) => {
-  if (!name || typeof name !== 'string') return 'SJ';
-  const parts = name.trim().split(/\s+/);
+  if (!name || typeof name !== 'string') return '??';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '??';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
 const formatDate = (dateStr) => {
-  if (!dateStr) return 'Oct 29, 2026';
+  if (!dateStr) return '—';
   try {
     return new Date(dateStr).toLocaleDateString(undefined, {
       month: 'short',
@@ -49,14 +54,14 @@ const formatDate = (dateStr) => {
 };
 
 const formatTime = (dateStr) => {
-  if (!dateStr) return '9:48 AM';
+  if (!dateStr) return '';
   try {
     return new Date(dateStr).toLocaleTimeString(undefined, {
       hour: 'numeric',
       minute: '2-digit',
     });
   } catch {
-    return '9:48 AM';
+    return '';
   }
 };
 
@@ -99,15 +104,9 @@ export default function AiAssistantPage() {
   const [toast, setToast] = useState(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
 
-  // KB and Similar tickets data
-  const [recommendedKb, setRecommendedKb] = useState([
-    { id: 'kb-1', title: 'Duplicate subscription charges', topic: 'Payment verification' },
-    { id: 'kb-2', title: 'Refund eligibility & timelines', topic: 'Refund policy' },
-  ]);
-  const [similarTickets, setSimilarTickets] = useState([
-    { id: 1982, title: 'Charged twice after Pro renewal', status_label: 'Resolved · Duplicate payment refunded' },
-    { id: 1927, title: 'Two subscription payments', status_label: 'Resolved · Pending hold explained' },
-  ]);
+  // KB and Similar tickets data (populated from real endpoints, never mocked)
+  const [recommendedKb, setRecommendedKb] = useState([]);
+  const [similarTickets, setSimilarTickets] = useState([]);
 
   // Active generation controller for real AbortController cancellation
   const abortControllerRef = useRef(null);
@@ -176,19 +175,17 @@ export default function AiAssistantPage() {
         try {
           const kbResponse = await kbService.listArticles({
             status: 'PUBLISHED',
-            categoryId: ticket.category_id || undefined,
+            pageSize: 50,
           });
           if (isSubscribed) {
             const articles =
               kbResponse?.items ??
               kbResponse?.articles ??
               (Array.isArray(kbResponse) ? kbResponse : []);
-            if (articles.length > 0) {
-              setRecommendedKb(articles.slice(0, 3));
-            }
+            setRecommendedKb(rankKbArticlesForTicket(articles, ticket, 3));
           }
         } catch {
-          // Keep realistic fallback matching reference
+          if (isSubscribed) setRecommendedKb([]);
         }
       }
 
@@ -202,12 +199,10 @@ export default function AiAssistantPage() {
             const list = (ticketsResponse?.tickets ?? []).filter(
               (t) => String(t.id) !== String(ticket.id)
             );
-            if (list.length > 0) {
-              setSimilarTickets(list.slice(0, 2));
-            }
+            setSimilarTickets(list.slice(0, 2));
           }
         } catch {
-          // Keep realistic fallback matching reference
+          if (isSubscribed) setSimilarTickets([]);
         }
       }
     };
@@ -322,28 +317,19 @@ export default function AiAssistantPage() {
     composerTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  // Draft resolution (from API or derived from ticket data)
+  // Draft resolution (from API only — never fabricate a fake billing draft)
   const resolvedDraft = useMemo(() => {
-    if (replyData?.result?.draft) return replyData.result.draft;
-    const name = ticket?.customer?.name?.split(' ')[0] || ticket?.customer_name?.split(' ')[0] || 'Sarah';
-    return `Hi ${name}, I'm sorry for the concern caused by these charges. I'll verify both payments with our billing team and confirm the appropriate next steps once we've checked them.`;
-  }, [replyData, ticket]);
+    return replyData?.result?.draft || '';
+  }, [replyData]);
 
-  // Summary resolution (from API or ticket facts)
-  const resolvedSummaryText = useMemo(() => {
-    const apiResult = summaryData?.result;
-    if (apiResult?.mainIssue) {
-      let text = apiResult.mainIssue;
-      if (apiResult.currentStatus) {
-        text += ` ${apiResult.currentStatus}`;
-      }
-      return text;
-    }
-    const customer = ticket?.customer?.name?.split(' ')[0] || ticket?.customer_name?.split(' ')[0] || 'Sarah';
-    return `${customer} reports two Pro subscription charges and requests a refund. Billing verification is pending; no refund has been confirmed.`;
-  }, [summaryData, ticket]);
+  // Summary resolution (normalized from backend { mainIssue, details[], troubleshootingDone[], currentStatus, nextSteps[], ticketStatus })
+  const resolvedSummary = useMemo(
+    () => normalizeAiSummaryResult(summaryData),
+    [summaryData],
+  );
 
   const handleInsertDraft = () => {
+    if (!resolvedDraft) return;
     setComposerText(resolvedDraft);
     setToast({
       message: 'Draft inserted into reply composer.',
@@ -353,6 +339,7 @@ export default function AiAssistantPage() {
   };
 
   const handleCopyDraft = async () => {
+    if (!resolvedDraft) return;
     try {
       await navigator.clipboard.writeText(resolvedDraft);
       setCopiedDraft(true);
@@ -364,15 +351,14 @@ export default function AiAssistantPage() {
     }
   };
 
-  const handleSendReply = async (text, isInternal, isReviewed) => {
+  const handleSendReply = async (text, isInternal) => {
     if (!activeTicketId) return false;
 
     try {
       await addCommentMutation.mutateAsync({
-        id: activeTicketId,
+        ticketId: activeTicketId,
         message: text,
-        isInternal,
-        human_reviewed: isReviewed,
+        is_internal: Boolean(isInternal),
       });
 
       setComposerText('');
@@ -382,7 +368,7 @@ export default function AiAssistantPage() {
       });
 
       queryClient.invalidateQueries({
-        queryKey: TICKET_QUERY_KEYS.COMMENTS(activeTicketId),
+        queryKey: TICKET_QUERY_KEYS.commentList(activeTicketId),
       });
       refetchComments();
       return true;
@@ -450,37 +436,26 @@ export default function AiAssistantPage() {
     );
   }
 
-  // 4. Ticket Data Derived Values (Real API Data with null-safe fallbacks)
-  const channel = ticket?.channel || 'Email';
-  const customerName = ticket?.customer?.name || ticket?.customer_name || 'Sarah J.';
-  const customerEmail = ticket?.customer?.email || ticket?.customer_email || 'sarah.johnson@example.com';
-  const agentName = ticket?.assigned_agent?.name || ticket?.agent_name || 'Maya Chen';
-  const categoryName = ticket?.category?.name || ticket?.category_name || 'Billing';
+  // 4. Ticket Data Derived Values (Real API Data with neutral fallbacks)
+  const channel = ticket?.source || ticket?.channel || 'Email';
+  const customerName = ticket?.customer?.name || ticket?.customer_name || 'Customer';
+  const customerEmail = ticket?.customer?.email || ticket?.customer_email || '';
+  const agentName = ticket?.assigned_agent?.name || ticket?.agent_name || 'Unassigned';
+  const categoryName = ticket?.category?.name || ticket?.category_name || 'Uncategorized';
   const dueMinutes = calculateDueMinutes(ticket);
-  const ticketTitle = ticket?.title || 'Duplicate charge on Pro subscription';
-  const ticketDisplayId = ticket?.id ? `TCK-${ticket.id}` : 'TCK-2048';
-  const ticketPriority = (ticket?.priority || 'URGENT').toUpperCase();
+  const ticketTitle = ticket?.title || (activeTicketId ? `Ticket #${activeTicketId}` : 'Ticket');
+  const ticketDisplayId = ticket?.id ? `TCK-${ticket.id}` : activeTicketId ? `TCK-${activeTicketId}` : '';
+  const ticketPriority = (ticket?.priority || 'MEDIUM').toUpperCase();
   const ticketStatus = (ticket?.status || 'OPEN').toUpperCase();
 
   // Customer message
-  const customerMessage =
-    ticket?.description ||
-    'Hi team, I was charged twice for my Pro subscription this month. Can you check and refund the duplicate payment?';
+  const customerMessage = ticket?.description || '';
 
-  // Latest internal note
-  const latestInternalNote = [...comments].reverse().find((c) => c.is_internal) || {
-    author: { name: agentName },
-    created_at: ticket?.created_at || '2026-10-29T09:48:00Z',
-    message: 'Checking the payment ledger. Do not confirm a refund until the duplicate is verified.',
-  };
+  // Latest internal note (real comments only, never fabricated)
+  const latestInternalNote = [...comments].reverse().find((c) => c.is_internal) || null;
 
-  // Sentiment and insights derivation
-  const sentiment =
-    ticketPriority === 'URGENT'
-      ? 'Frustrated'
-      : ticketPriority === 'HIGH'
-      ? 'Concerned'
-      : 'Neutral';
+  // Sentiment only if explicitly returned by AI
+  const sentiment = resolvedSummary.sentiment;
 
   const suggestedCategory = classificationData?.result?.suggestedCategory || categoryName;
   const suggestedPriority = priorityData?.result?.suggestedPriority || ticketPriority;
@@ -605,7 +580,9 @@ export default function AiAssistantPage() {
                   <div className={styles.avatarCircle}>{formatInitials(customerName)}</div>
                   <div className={styles.userInfo}>
                     <span className={styles.userName}>{customerName}</span>
-                    <span className={styles.userPlanText}>Pro · Monthly</span>
+                    {customerEmail && (
+                      <span className={styles.userPlanText}>{customerEmail}</span>
+                    )}
                   </div>
                 </div>
                 <div className={styles.metaList}>
@@ -630,12 +607,15 @@ export default function AiAssistantPage() {
                     <div className={styles.avatarCircleSmall}>{formatInitials(customerName)}</div>
                     <div className={styles.userInfo}>
                       <span className={styles.userNameSmall}>{customerName}</span>
-                      <span className={styles.ticketBarMeta}>{formatDate(ticket?.created_at)} · 9:41 AM</span>
+                      <span className={styles.ticketBarMeta}>
+                        {formatDate(ticket?.created_at)}
+                        {ticket?.created_at ? ` · ${formatTime(ticket.created_at)}` : ''}
+                      </span>
                     </div>
                   </div>
                   <span className={styles.customerPill}>Customer</span>
                 </div>
-                <p className={styles.messageBody}>{customerMessage}</p>
+                <p className={styles.messageBody}>{customerMessage || 'No description provided.'}</p>
               </div>
 
               {/* Card 3: Latest Internal Note */}
@@ -644,12 +624,19 @@ export default function AiAssistantPage() {
                   <div className={styles.cardHead}>
                     <h3 className={styles.cardTitle}>Latest internal note</h3>
                   </div>
-                  <div>
-                    <div className={styles.ticketBarMeta} style={{ marginBottom: 6 }}>
-                      {latestInternalNote.author?.name || agentName} · {formatTime(latestInternalNote.created_at)} · Private
+                  {latestInternalNote ? (
+                    <div>
+                      <div className={styles.ticketBarMeta} style={{ marginBottom: 6 }}>
+                        {latestInternalNote.author?.name || agentName}
+                        {latestInternalNote.created_at ? ` · ${formatTime(latestInternalNote.created_at)}` : ''} · Private
+                      </div>
+                      <p className={styles.messageBody}>{latestInternalNote.message}</p>
                     </div>
-                    <p className={styles.messageBody}>{latestInternalNote.message}</p>
-                  </div>
+                  ) : (
+                    <p className={styles.ticketBarMeta} style={{ margin: 0 }}>
+                      No internal notes yet.
+                    </p>
+                  )}
                 </div>
               )}
             </>
@@ -687,9 +674,54 @@ export default function AiAssistantPage() {
                       )}
                     </button>
                   </div>
-                  <p className={styles.messageBody}>
-                    {resolvedSummaryText}
-                  </p>
+                  {resolvedSummary.hasContent ? (
+                    <div className={styles.summaryFields}>
+                      {resolvedSummary.mainIssue && (
+                        <div>
+                          <div className={styles.summaryFieldLabel}>Main issue</div>
+                          <p className={styles.messageBody}>{resolvedSummary.mainIssue}</p>
+                        </div>
+                      )}
+                      {resolvedSummary.details.length > 0 && (
+                        <div>
+                          <div className={styles.summaryFieldLabel}>Details</div>
+                          <ul className={styles.manualStepsList}>
+                            {resolvedSummary.details.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {resolvedSummary.troubleshootingDone.length > 0 && (
+                        <div>
+                          <div className={styles.summaryFieldLabel}>Troubleshooting done</div>
+                          <ul className={styles.manualStepsList}>
+                            {resolvedSummary.troubleshootingDone.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {resolvedSummary.currentStatus && (
+                        <div>
+                          <div className={styles.summaryFieldLabel}>Current status</div>
+                          <p className={styles.messageBody}>{resolvedSummary.currentStatus}</p>
+                        </div>
+                      )}
+                      {resolvedSummary.nextSteps.length > 0 && (
+                        <div>
+                          <div className={styles.summaryFieldLabel}>Next steps</div>
+                          <ul className={styles.manualStepsList}>
+                            {resolvedSummary.nextSteps.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className={styles.messageBody}>No AI summary generated yet.</p>
+                  )}
                 </div>
 
                 {/* Card 2: Suggested Reply */}
@@ -702,7 +734,9 @@ export default function AiAssistantPage() {
                     <span className={styles.aiBadge}>AI-generated</span>
                   </div>
 
-                  <div className={styles.draftBox}>{resolvedDraft}</div>
+                  <div className={styles.draftBox}>
+                    {resolvedDraft || 'No draft generated yet.'}
+                  </div>
 
                   <p className={styles.draftNote}>
                     AI-generated · Review required · Inserting never sends a reply.
@@ -713,6 +747,7 @@ export default function AiAssistantPage() {
                       type="button"
                       className={styles.solidBtn}
                       onClick={handleInsertDraft}
+                      disabled={!resolvedDraft}
                     >
                       <span>Insert into reply composer</span>
                     </button>
@@ -720,6 +755,7 @@ export default function AiAssistantPage() {
                       type="button"
                       className={styles.outlineBtn}
                       onClick={handleCopyDraft}
+                      disabled={!resolvedDraft}
                     >
                       <Icon name={copiedDraft ? 'check' : 'copy'} size={14} />
                       <span>{copiedDraft ? 'Copied' : 'Copy'}</span>
@@ -860,8 +896,8 @@ export default function AiAssistantPage() {
                 <h3 className={styles.cardTitle}>Continue without AI</h3>
               </div>
               <ol className={styles.manualStepsList}>
-                <li>Verify both charges in the payment ledger.</li>
-                <li>Check refund eligibility in the knowledge base.</li>
+                <li>Review the ticket description and customer thread.</li>
+                <li>Check relevant articles in the knowledge base.</li>
                 <li>Write a reply, review it, then send separately.</li>
               </ol>
             </div>
@@ -899,9 +935,15 @@ export default function AiAssistantPage() {
 
             {currentState === 'ready' ? (
               <div className={styles.insightsList}>
-                <div className={styles.insightItemLine}>
-                  <strong>Sentiment · {sentiment}</strong>
-                </div>
+                {sentiment ? (
+                  <div className={styles.insightItemLine}>
+                    <strong>Sentiment · {sentiment}</strong>
+                  </div>
+                ) : (
+                  <div className={styles.insightItemLine}>
+                    <strong>Ticket status · {resolvedSummary.ticketStatus || ticketStatus}</strong>
+                  </div>
+                )}
                 <div className={styles.insightItemLine}>
                   Category: {suggestedCategory}
                 </div>
@@ -909,80 +951,85 @@ export default function AiAssistantPage() {
                   Priority: {suggestedPriority === 'URGENT' ? 'Urgent' : suggestedPriority}
                 </div>
                 <p className={styles.insightNote}>
-                  Matches current settings. No changes applied.
+                  Advisory only · No ticket fields changed automatically.
                 </p>
               </div>
             ) : currentState === 'loading' ? (
               <div className={styles.insightsList}>
                 <p className={styles.messageBody} style={{ fontSize: 13 }}>
-                  Summary, sentiment, routing suggestions and similar tickets will appear after generation finishes.
+                  Summary, routing suggestions and related tickets will appear after generation finishes.
                 </p>
                 <p className={styles.insightNote}>
-                  Current settings remain Billing · Urgent.
+                  Current settings remain {categoryName} · {ticketPriority}.
                 </p>
               </div>
             ) : currentState === 'error' ? (
               <div className={styles.insightsList}>
                 <p className={styles.messageBody} style={{ fontSize: 13 }}>
-                  Summary, sentiment, routing suggestions and similar tickets could not be generated.
+                  Summary and routing suggestions could not be generated.
                 </p>
                 <p className={styles.insightNote}>
-                  Current settings remain Billing · Urgent.
+                  Current settings remain {categoryName} · {ticketPriority}.
                 </p>
               </div>
             ) : (
               <div className={styles.insightsList}>
                 <p className={styles.messageBody} style={{ fontSize: 13 }}>
-                  AI summaries, sentiment, routing suggestions and matching are paused until the service is restored.
+                  AI summaries and routing suggestions are paused until the service is restored.
                 </p>
                 <p className={styles.insightNote}>
-                  Current settings remain Billing · Urgent.
+                  Current settings remain {categoryName} · {ticketPriority}.
                 </p>
               </div>
             )}
           </div>
 
           {/* Card 2: Knowledge Base Recommendations */}
-          <div className={`${styles.card} ${currentState === 'ready' ? styles.aiCard : ''}`} aria-label="Knowledge base">
+          <div className={styles.card} aria-label="Suggested articles">
             <div className={styles.cardHead} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-              <h3 className={currentState === 'ready' ? styles.aiCardTitle : styles.cardTitle}>
-                {currentState === 'ready' ? 'AI-recommended knowledge' : 'Knowledge base'}
-              </h3>
-              <span className={currentState === 'ready' ? styles.purpleSubtext : styles.greySubtext}>
-                {currentState === 'ready' ? 'AI-generated recommendations' : 'Manual resources · Not AI recommendations'}
+              <h3 className={styles.cardTitle}>Suggested articles</h3>
+              <span className={styles.greySubtext}>
+                Based on category and tags · Not AI-generated
               </span>
             </div>
 
-            <div className={styles.linksList}>
-              {recommendedKb.map((article) => (
-                <Link
-                  key={article.id}
-                  to={`/knowledge-base/articles/${article.id}`}
-                  className={styles.linkItem}
-                >
-                  <div className={styles.linkTitleRow}>
-                    <span>↗ {article.title}</span>
-                  </div>
-                  <span className={styles.linkMeta}>
-                    Billing · {article.topic || 'Payment verification'}
-                  </span>
-                </Link>
-              ))}
-            </div>
+            {recommendedKb.length > 0 ? (
+              <div className={styles.linksList}>
+                {recommendedKb.map((article) => (
+                  <Link
+                    key={article.id || article.article_id}
+                    to={`/knowledge-base/articles/${article.article_id || article.id}`}
+                    className={styles.linkItem}
+                  >
+                    <div className={styles.linkTitleRow}>
+                      <span>↗ {article.title}</span>
+                    </div>
+                    <span className={styles.linkMeta}>
+                      {article.category || categoryName}
+                      {Array.isArray(article.tags) && article.tags.length > 0
+                        ? ` · ${article.tags.slice(0, 2).join(', ')}`
+                        : ''}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className={styles.messageBody} style={{ fontSize: 13 }}>
+                No matching knowledge base articles found.
+              </p>
+            )}
           </div>
 
-          {/* Card 3: Similar Tickets */}
-          <div className={styles.card} aria-label="Similar tickets">
+          {/* Card 3: Related Tickets */}
+          <div className={styles.card} aria-label="Related tickets">
             <div className={styles.cardHead} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-              <h3 className={styles.cardTitle}>
-                {currentState === 'ready' ? 'Similar tickets' : 'Find related tickets'}
-              </h3>
-              <span className={currentState === 'ready' ? styles.purpleSubtext : styles.greySubtext}>
-                {currentState === 'ready' ? 'AI-matched · Verify before reusing' : 'AI matching is not available yet'}
+              <h3 className={styles.cardTitle}>Related tickets</h3>
+              <span className={styles.greySubtext}>
+                Same category · Verify before reusing
               </span>
             </div>
 
-            {currentState === 'ready' ? (
+            {similarTickets.length > 0 ? (
               <div className={styles.linksList}>
                 {similarTickets.map((simTicket) => (
                   <Link
@@ -994,22 +1041,22 @@ export default function AiAssistantPage() {
                       <span>↗ TCK-{simTicket.id} · {simTicket.title}</span>
                     </div>
                     <span className={styles.linkMeta}>
-                      {simTicket.status_label || 'Resolved · Duplicate payment refunded'}
+                      {simTicket.status} · {simTicket.priority}
                     </span>
                   </Link>
                 ))}
 
                 <Link
-                  to={`/tickets?category_id=${ticket?.category_id || ''}`}
+                  to={`/tickets${ticket?.category_id ? `?category_id=${ticket.category_id}` : ''}`}
                   className={styles.footerSearchLink}
                 >
-                  Search all billing tickets →
+                  Search {categoryName !== 'Uncategorized' ? `${categoryName} ` : ''}tickets →
                 </Link>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <p className={styles.messageBody} style={{ fontSize: 13 }}>
-                  Search "duplicate charge" in Billing to compare past resolutions yourself.
+                  No related tickets found in this category.
                 </p>
                 <div>
                   <button

@@ -96,7 +96,7 @@ export const teamService = {
    * Resend a pending invitation.
    */
   resendInvitation: async (id) => {
-    const response = await apiClient.post(API_ENDPOINTS.TEAM.RESEND_INVITATION(id));
+    const response = await apiClient.post(API_ENDPOINTS.TEAM.RESEND_INVITATION(id), {});
     return response?.data?.invitation ?? response?.invitation ?? response?.data ?? {};
   },
 
