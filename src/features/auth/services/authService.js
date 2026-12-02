@@ -16,7 +16,23 @@ export const authService = {
       email: (email || '').trim().toLowerCase(),
       password,
     });
-    return response?.data?.user || response?.user || response;
+    const data = response?.data ?? response ?? {};
+    if (data?.requires_2fa) {
+      return { requires_2fa: true, method: data.method || 'totp' };
+    }
+    return data?.user || response?.user || response;
+  },
+
+  verifyLogin2fa: async (code) => {
+    const response = await apiClient.post(API_ENDPOINTS.AUTH.LOGIN_2FA, {
+      code: String(code || '').trim(),
+    });
+    const data = response?.data ?? response ?? {};
+    return {
+      user: data?.user || null,
+      used_recovery_code: Boolean(data?.used_recovery_code),
+      recovery_codes_remaining: data?.recovery_codes_remaining,
+    };
   },
 
   /**

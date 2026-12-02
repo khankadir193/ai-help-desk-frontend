@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useTicket } from '../hooks/useTickets';
+import { useTicket, useAiStatus } from '../hooks/useTickets';
 import { useTicketPermissions } from '../hooks/useTicketPermissions';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { can } from '../../../lib/accessControl';
@@ -12,6 +12,7 @@ import AiKbRecommendations from '../components/AiKbRecommendations';
 import ConversationThread from '../components/ConversationThread';
 import CustomerCard from '../components/CustomerCard';
 import TicketInfoCard from '../components/TicketInfoCard';
+import TicketCsatCard from '../components/TicketCsatCard';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
 import AccessDenied from '../../../components/AccessDenied/AccessDenied';
 import styles from './TicketDetailPage.module.css';
@@ -35,6 +36,9 @@ export default function TicketDetailPage() {
   const canViewKb = can(user || role, 'knowledge_base');
 
   const { data: ticket, isLoading, isError, error } = useTicket(id);
+  const { data: aiStatus } = useAiStatus();
+  const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
+  const isReplyDraftEnabled = isAiEnabled && aiStatus?.draft_mode !== 'OFF';
   const ticketPermissions = useTicketPermissions(ticket);
   const [draftToUse, setDraftToUse] = useState('');
 
@@ -106,14 +110,16 @@ export default function TicketDetailPage() {
         <aside className={styles.leftColumn}>
           <TicketContextCard ticket={ticket} />
 
-          {/* AI Assistance and AI Reply Draft strictly follow ai_tools permission */}
-          {ticketPermissions.canViewAi && (
+          {/* AI Assistance and AI Reply Draft strictly follow ai_tools permission & AI settings */}
+          {ticketPermissions.canViewAi && isAiEnabled && (
             <>
               <AiAssistancePanel ticket={ticket} />
-              <AiReplyDraft
-                ticket={ticket}
-                onUseDraft={(draft) => setDraftToUse(draft)}
-              />
+              {isReplyDraftEnabled && (
+                <AiReplyDraft
+                  ticket={ticket}
+                  onUseDraft={(draft) => setDraftToUse(draft)}
+                />
+              )}
               {canViewKb && <AiKbRecommendations ticket={ticket} />}
             </>
           )}
@@ -121,6 +127,7 @@ export default function TicketDetailPage() {
 
         {/* Middle Column: Conversation & Composer */}
         <main className={styles.middleColumn}>
+          <TicketCsatCard ticket={ticket} />
           <ConversationThread
             ticket={ticket}
             draftText={draftToUse}

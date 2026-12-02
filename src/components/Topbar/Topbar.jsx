@@ -1,11 +1,15 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import Icon from '../Icon/Icon';
 import Avatar from '../Avatar/Avatar';
 import NotificationsPanel from '../NotificationsPanel/NotificationsPanel';
 import CreateTicketModal from '../../features/tickets/components/CreateTicketModal';
 import { useAuth } from '../../features/auth/hooks/useAuth';
-import { canCreateTickets } from '../../lib/accessControl';
+import { can, canCreateTickets } from '../../lib/accessControl';
 import { useClickOutside } from '../../hooks/useClickOutside';
+import searchService from '../../services/searchService';
+import { getErrorMessage } from '../../utils/errorHandler';
 import './Topbar.css';
 
 export default function Topbar({
@@ -25,11 +29,64 @@ export default function Topbar({
   isMarkingAllRead = false,
 }) {
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const canCreate = canCreateTickets(user);
+  const searchWrapperRef = useRef(null);
   const searchInputRef = useRef(null);
+  const debounceTimerRef = useRef(null);
   const userMenuRef = useRef(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isCreateTicketOpen, setIsCreateTicketOpen] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  const canAccessTickets = can(user, 'tickets');
+  const canAccessKb = can(user, 'knowledge_base');
+
+  const {
+    data: searchData,
+    isFetching: isSearching,
+    isError: isSearchError,
+    error: searchError,
+  } = useQuery({
+    queryKey: ['global-search', debouncedQuery, user?.id, user?.role],
+    queryFn: ({ signal }) => searchService.globalSearch(debouncedQuery, { signal }),
+    enabled: debouncedQuery.length > 0,
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+
+  const ticketResults = useMemo(() => {
+    const allowed = searchData?.permissions?.can_view_tickets ?? canAccessTickets;
+    if (!allowed) return [];
+    return (searchData?.groups?.tickets || []).map((t) => ({
+      key: `ticket-${t.id}`,
+      group: 'tickets',
+      title: `${t.display_id || `TCK-${t.id}`} · ${t.title}`,
+      subtitle: [t.status, t.priority, t.customer_name].filter(Boolean).join(' · '),
+      to: `/tickets/${t.id}`,
+    }));
+  }, [searchData, canAccessTickets]);
+
+  const kbResults = useMemo(() => {
+    const allowed = searchData?.permissions?.can_view_kb ?? canAccessKb;
+    if (!allowed) return [];
+    return (searchData?.groups?.kb_articles || []).map((a) => ({
+      key: `kb-${a.id}`,
+      group: 'kb_articles',
+      title: `${a.article_id ? `${a.article_id} · ` : ''}${a.title}`,
+      subtitle: [a.category, a.status].filter(Boolean).join(' · '),
+      to: `/knowledge-base/articles/${a.article_id || a.id}`,
+    }));
+  }, [searchData, canAccessKb]);
+
+  const flatResults = useMemo(
+    () => [...ticketResults, ...kbResults],
+    [ticketResults, kbResults],
+  );
 
   const unreadCount =
     typeof passedUnreadCount === 'number'
@@ -42,6 +99,12 @@ export default function Topbar({
     : 'Ctrl K';
 
   useClickOutside(userMenuRef, () => setIsUserMenuOpen(false));
+  useClickOutside(searchWrapperRef, () => {
+    setIsSearchOpen(false);
+    setActiveIndex(-1);
+  });
+
+  useEffect(() => () => clearTimeout(debounceTimerRef.current), []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -50,16 +113,75 @@ export default function Topbar({
         e.preventDefault();
         if (searchInputRef.current) {
           searchInputRef.current.focus();
+          searchInputRef.current.select();
+          if (searchQuery.trim()) {
+            setIsSearchOpen(true);
+          }
         }
       }
-      if (e.key === 'Escape' && isUserMenuOpen) {
-        setIsUserMenuOpen(false);
+      if (e.key === 'Escape') {
+        if (isUserMenuOpen) setIsUserMenuOpen(false);
+        if (isSearchOpen) {
+          setIsSearchOpen(false);
+          setActiveIndex(-1);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isUserMenuOpen]);
+  }, [isUserMenuOpen, isSearchOpen, searchQuery]);
+
+  const handleSearchChange = (e) => {
+    const nextValue = e.target.value;
+    setSearchQuery(nextValue);
+    setActiveIndex(-1);
+
+    clearTimeout(debounceTimerRef.current);
+    const trimmed = nextValue.trim();
+    if (!trimmed) {
+      setDebouncedQuery('');
+      setIsSearchOpen(false);
+      return;
+    }
+
+    setIsSearchOpen(true);
+    debounceTimerRef.current = setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, 250);
+  };
+
+  const handleSelectResult = (item) => {
+    if (!item?.to) return;
+    setIsSearchOpen(false);
+    setActiveIndex(-1);
+    navigate(item.to);
+  };
+
+  const handleSearchInputKeyDown = (e) => {
+    if (!isSearchOpen || flatResults.length === 0) {
+      if (e.key === 'Escape') {
+        setIsSearchOpen(false);
+        searchInputRef.current?.blur();
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % flatResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? flatResults.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeIndex >= 0 && flatResults[activeIndex]) {
+      e.preventDefault();
+      handleSelectResult(flatResults[activeIndex]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setIsSearchOpen(false);
+      setActiveIndex(-1);
+    }
+  };
 
   const displayName = user?.name || 'Support Agent';
   const displayEmail = user?.email || 'agent@example.com';
@@ -92,7 +214,7 @@ export default function Topbar({
       </div>
 
       {/* Centered Search Bar */}
-      <div className="topbar__center">
+      <div className="topbar__center" ref={searchWrapperRef}>
         <div className="topbar__search-box">
           <Icon name="search" size={16} className="topbar__search-icon" />
           <input
@@ -101,8 +223,93 @@ export default function Topbar({
             className="topbar__search-input"
             placeholder="Search tickets, customers, articles..."
             aria-label="Search tickets, customers, articles"
+            aria-expanded={isSearchOpen}
+            aria-controls="topbar-search-results"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onFocus={() => {
+              if (searchQuery.trim()) setIsSearchOpen(true);
+            }}
+            onKeyDown={handleSearchInputKeyDown}
           />
           <kbd className="topbar__search-kbd">{searchShortcutLabel}</kbd>
+
+          {isSearchOpen && searchQuery.trim() && (
+            <div
+              id="topbar-search-results"
+              className="topbar__search-dropdown"
+              role="listbox"
+              aria-label="Search results"
+            >
+              {debouncedQuery !== searchQuery.trim() || isSearching ? (
+                <div className="topbar__search-state">Searching...</div>
+              ) : isSearchError ? (
+                <div className="topbar__search-state topbar__search-state--error" role="alert">
+                  {getErrorMessage(searchError) || 'Search failed. Please try again.'}
+                </div>
+              ) : flatResults.length === 0 ? (
+                <div className="topbar__search-state">
+                  No matching results for &ldquo;{debouncedQuery}&rdquo;.
+                </div>
+              ) : (
+                <>
+                  {(searchData?.permissions?.can_view_tickets ?? canAccessTickets) &&
+                    ticketResults.length > 0 && (
+                      <div className="topbar__search-group">
+                        <div className="topbar__search-group-label">Tickets</div>
+                        {ticketResults.map((item) => {
+                          const idx = flatResults.findIndex((r) => r.key === item.key);
+                          const isActive = idx === activeIndex;
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              role="option"
+                              aria-selected={isActive}
+                              className={`topbar__search-item ${isActive ? 'topbar__search-item--active' : ''}`}
+                              onClick={() => handleSelectResult(item)}
+                              onMouseEnter={() => setActiveIndex(idx)}
+                            >
+                              <span className="topbar__search-item-title">{item.title}</span>
+                              {item.subtitle && (
+                                <span className="topbar__search-item-sub">{item.subtitle}</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                  {(searchData?.permissions?.can_view_kb ?? canAccessKb) &&
+                    kbResults.length > 0 && (
+                      <div className="topbar__search-group">
+                        <div className="topbar__search-group-label">Knowledge Base</div>
+                        {kbResults.map((item) => {
+                          const idx = flatResults.findIndex((r) => r.key === item.key);
+                          const isActive = idx === activeIndex;
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              role="option"
+                              aria-selected={isActive}
+                              className={`topbar__search-item ${isActive ? 'topbar__search-item--active' : ''}`}
+                              onClick={() => handleSelectResult(item)}
+                              onMouseEnter={() => setActiveIndex(idx)}
+                            >
+                              <span className="topbar__search-item-title">{item.title}</span>
+                              {item.subtitle && (
+                                <span className="topbar__search-item-sub">{item.subtitle}</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

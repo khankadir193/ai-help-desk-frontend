@@ -22,6 +22,7 @@ export function useAiSettings() {
     mutationFn: settingsService.updateAi,
     onSuccess: (updated) => {
       queryClient.setQueryData(AI_SETTINGS_KEY, updated);
+      queryClient.invalidateQueries({ queryKey: ['tickets', 'ai', 'status'] });
     },
   });
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useTicket, useUpdateTicketStatus } from '../hooks/useTickets';
+import { useTicket, useUpdateTicketStatus, useAiStatus } from '../hooks/useTickets';
 import {
   ALLOWED_STATUS_TRANSITIONS,
 } from '../services/ticketService';
@@ -18,6 +18,7 @@ import AiReplyDraft from './AiReplyDraft';
 import TicketAiClassification from './TicketAiClassification';
 import TicketComments from './TicketComments';
 import TicketHistory from './TicketHistory';
+import TicketCsatCard from './TicketCsatCard';
 import { getErrorMessage, isForbiddenError } from '../../../utils/errorHandler';
 import styles from './TicketDetails.module.css';
 
@@ -67,6 +68,9 @@ export default function TicketDetails({ ticketId }) {
   } = useTicket(ticketId);
 
   const perms = useTicketPermissions(ticket);
+  const { data: aiStatus } = useAiStatus();
+  const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
+  const isReplyDraftEnabled = isAiEnabled && aiStatus?.draft_mode !== 'OFF';
   const statusMutation = useUpdateTicketStatus();
 
   const [nextStatus, setNextStatus] = useState('');
@@ -328,26 +332,29 @@ export default function TicketDetails({ ticketId }) {
           )}
         </div>
 
-        {/* AI Category Suggestion (driven by saved ai_tools scope) */}
-        {perms.canViewAi && (
+        {/* AI Category Suggestion (driven by saved ai_tools scope & AI settings) */}
+        {perms.canViewAi && isAiEnabled && (
           <TicketAiClassification ticket={ticket} ticketId={ticket.id} />
         )}
 
-        {/* AI Priority Suggestion (driven by saved ai_tools scope) */}
-        {perms.canViewAi && (
+        {/* AI Priority Suggestion (driven by saved ai_tools scope & AI settings) */}
+        {perms.canViewAi && isAiEnabled && (
           <AiPrioritySuggestion ticket={ticket} ticketId={ticket.id} />
         )}
 
-        {/* AI Reply Draft (driven by saved ai_tools scope) */}
-        {perms.canViewAi && (
+        {/* AI Reply Draft (driven by saved ai_tools scope & AI settings) */}
+        {perms.canViewAi && isReplyDraftEnabled && (
           <AiReplyDraft ticket={ticket} onUseDraft={handleUseDraft} />
         )}
 
-        {/* AI Conversation Summary (driven by saved ai_tools scope) */}
-        {perms.canViewAi && <AiConversationSummary ticketId={ticket.id} />}
+        {/* AI Conversation Summary (driven by saved ai_tools scope & AI settings) */}
+        {perms.canViewAi && isAiEnabled && <AiConversationSummary ticketId={ticket.id} />}
 
         {/* Audit History (driven by saved ticket_history scope) */}
         {perms.canViewHistory && <TicketHistory ticketId={ticket.id} />}
+
+        {/* Customer satisfaction rating (customer only, resolved/closed) */}
+        <TicketCsatCard ticket={ticket} />
 
         {/* Comments & Internal Notes */}
         <TicketComments

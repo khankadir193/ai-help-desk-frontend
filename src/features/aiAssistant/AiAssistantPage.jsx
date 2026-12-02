@@ -13,6 +13,7 @@ import {
   useGenerateSummary,
   useClassifyTicket,
   useSuggestTicketPriority,
+  useAiStatus,
   TICKET_QUERY_KEYS,
 } from '../tickets/hooks/useTickets';
 import { ticketService } from '../tickets/services/ticketService';
@@ -86,7 +87,9 @@ export default function AiAssistantPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { role, user } = useAuth();
-  const canUseAi = can(user || role, 'ai_tools');
+  const { data: aiStatus } = useAiStatus();
+  const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
+  const canUseAi = can(user || role, 'ai_tools') && isAiEnabled;
   const canViewInternalNotes = role !== 'CUSTOMER' && hasPermission(user || role, 'internal_notes');
 
   // URL state override for inspection/testing (?state=ready|loading|error|unavailable)
@@ -381,7 +384,30 @@ export default function AiAssistantPage() {
     }
   };
 
-  // 1. Permission Check: 403 Forbidden
+  // 1. Permission / Workspace AI Toggle Checks
+  if (!isAiEnabled) {
+    return (
+      <main className={styles.page} aria-label="AI Assistant">
+        <div className={styles.emptyStateContainer} role="status">
+          <div className={styles.emptyIconCircle}>
+            <Icon name="sparkle" size={28} />
+          </div>
+          <h2 className={styles.emptyStateTitle}>AI Assistance is Disabled</h2>
+          <p className={styles.emptyStateText}>
+            An administrator has turned off workspace AI assistance in Settings → AI.
+          </p>
+          <button
+            type="button"
+            className={styles.outlineBtn}
+            onClick={() => navigate('/tickets')}
+          >
+            Back to Tickets
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   if (isTicketError && (ticketError?.status === 403 || ticketError?.response?.status === 403)) {
     return <AccessDenied role={role} featureName="this ticket" />;
   }

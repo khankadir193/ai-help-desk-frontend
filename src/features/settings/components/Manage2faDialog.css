@@ -119,3 +119,84 @@
   cursor: not-allowed;
 }
 
+.manage-2fa__btn-danger {
+  height: 38px;
+  padding: 0 16px;
+  background-color: #DC2626;
+  border: 1px solid #DC2626;
+  border-radius: var(--radius-button);
+  font-size: 14px;
+  font-weight: 500;
+  color: #FFFFFF;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.manage-2fa__btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.manage-2fa__setup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.manage-2fa__qr-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.manage-2fa__qr-img {
+  width: 148px;
+  height: 148px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  padding: 4px;
+}
+
+.manage-2fa__secret {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: #F1F5F9;
+  border-radius: 4px;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.manage-2fa__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manage-2fa__input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.manage-2fa__codes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.manage-2fa__code-pill {
+  padding: 6px 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+

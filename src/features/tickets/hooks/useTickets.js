@@ -256,6 +256,15 @@ export const AI_PRIORITY_KEY = (id) => ['tickets', String(id), 'ai', 'priority']
 export const AI_REPLY_DRAFT_KEY = (id) => ['tickets', String(id), 'ai', 'reply-draft'];
 export const AI_SUMMARY_KEY = (id) => ['tickets', String(id), 'ai', 'summary'];
 
+export function useAiStatus() {
+  return useQuery({
+    queryKey: ['tickets', 'ai', 'status'],
+    queryFn: ({ signal }) => ticketService.getAiStatus({ signal }),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
 export function useAiClassification(id) {
   return useQuery({
     queryKey: AI_CLASSIFICATION_KEY(id),
@@ -336,6 +345,24 @@ export function useGenerateSummary() {
       if (variables?.id != null) {
         queryClient.setQueryData(AI_SUMMARY_KEY(variables.id), suggestion);
       }
+    },
+  });
+}
+
+export function useSubmitTicketRating() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, rating, comment }) =>
+      ticketService.submitTicketRating(id, { rating, comment }),
+    onSuccess: (savedRating, variables) => {
+      if (variables?.id != null) {
+        queryClient.setQueryData(TICKET_QUERY_KEYS.detail(variables.id), (prev) =>
+          prev ? { ...prev, customer_rating: savedRating } : prev,
+        );
+        queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.detail(variables.id) });
+      }
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      queryClient.invalidateQueries({ queryKey: ['team', 'performance'] });
     },
   });
 }

@@ -34,9 +34,20 @@ export default function AuthProvider({ children }) {
   // Login mutation
   const loginMutation = useMutation({
     mutationFn: authService.login,
-    onSuccess: (authenticatedUser) => {
-      // Immediately hydrate query cache with returned user
-      queryClient.setQueryData(AUTH_QUERY_KEY, authenticatedUser);
+    onSuccess: (res) => {
+      // Only hydrate user cache when authentication completed (not pending 2FA challenge)
+      if (res && !res.requires_2fa && res.id) {
+        queryClient.setQueryData(AUTH_QUERY_KEY, res);
+      }
+    },
+  });
+
+  const verify2faMutation = useMutation({
+    mutationFn: authService.verifyLogin2fa,
+    onSuccess: (res) => {
+      if (res?.user?.id) {
+        queryClient.setQueryData(AUTH_QUERY_KEY, res.user);
+      }
     },
   });
 
@@ -62,8 +73,11 @@ export default function AuthProvider({ children }) {
   const signIn = useCallback(
     async (email, password) => {
       try {
-        const loggedInUser = await loginMutation.mutateAsync({ email, password });
-        return { ok: true, user: loggedInUser };
+        const res = await loginMutation.mutateAsync({ email, password });
+        if (res?.requires_2fa) {
+          return { ok: true, requires2fa: true, method: res.method || 'totp' };
+        }
+        return { ok: true, user: res };
       } catch (err) {
         const errorMsg =
           err?.userMessage ||
@@ -73,6 +87,27 @@ export default function AuthProvider({ children }) {
       }
     },
     [loginMutation]
+  );
+
+  const verify2faLogin = useCallback(
+    async (code) => {
+      try {
+        const res = await verify2faMutation.mutateAsync(code);
+        return {
+          ok: true,
+          user: res.user,
+          usedRecoveryCode: res.used_recovery_code,
+          recoveryCodesRemaining: res.recovery_codes_remaining,
+        };
+      } catch (err) {
+        const errorMsg =
+          err?.userMessage ||
+          err?.response?.data?.message ||
+          'Invalid verification code.';
+        return { ok: false, error: errorMsg };
+      }
+    },
+    [verify2faMutation]
   );
 
   const signUp = useCallback(
@@ -144,10 +179,11 @@ export default function AuthProvider({ children }) {
       isAuthenticated: Boolean(userWithInitials),
       isLoading,
       signIn,
+      verify2faLogin,
       signUp,
       signOut,
     }),
-    [userWithInitials, isLoading, signIn, signUp, signOut]
+    [userWithInitials, isLoading, signIn, verify2faLogin, signUp, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

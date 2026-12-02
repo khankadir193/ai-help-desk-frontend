@@ -107,6 +107,29 @@ export const teamService = {
     const response = await apiClient.delete(API_ENDPOINTS.TEAM.REVOKE_INVITATION(id));
     return response?.data ?? response ?? {};
   },
+
+  /**
+   * Validate a public invitation token before rendering the acceptance form.
+   */
+  validateInvitation: async (token, { signal } = {}) => {
+    const response = await apiClient.get(API_ENDPOINTS.TEAM.INVITE_VALIDATE, {
+      params: { token },
+      signal,
+    });
+    return response?.data ?? response ?? {};
+  },
+
+  /**
+   * Accept a team invitation with name + password and sign in.
+   */
+  acceptInvitation: async ({ token, name, password }) => {
+    const response = await apiClient.post(API_ENDPOINTS.TEAM.INVITE_ACCEPT, {
+      token,
+      name,
+      password,
+    });
+    return response?.data?.user ?? response?.user ?? response?.data ?? null;
+  },
 };
 
 export default teamService;

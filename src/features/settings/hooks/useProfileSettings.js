@@ -59,6 +59,40 @@ export function useProfileSettings() {
     },
   });
 
+  const setup2faMutation = useMutation({
+    mutationFn: settingsService.setup2fa,
+  });
+
+  const verify2faMutation = useMutation({
+    mutationFn: settingsService.verify2fa,
+    onSuccess: (res) => {
+      queryClient.setQueryData(PROFILE_SETTINGS_KEY, (prev) =>
+        prev
+          ? {
+              ...prev,
+              two_factor_enabled: Boolean(res?.enabled),
+              two_factor_recovery_codes_remaining: res?.recovery_codes_remaining ?? 0,
+            }
+          : prev
+      );
+    },
+  });
+
+  const disable2faMutation = useMutation({
+    mutationFn: settingsService.disable2fa,
+    onSuccess: (res) => {
+      queryClient.setQueryData(PROFILE_SETTINGS_KEY, (prev) =>
+        prev
+          ? {
+              ...prev,
+              two_factor_enabled: Boolean(res?.enabled),
+              two_factor_recovery_codes_remaining: 0,
+            }
+          : prev
+      );
+    },
+  });
+
   const update2faMutation = useMutation({
     mutationFn: settingsService.update2fa,
     onSuccess: (res) => {
@@ -86,6 +120,9 @@ export function useProfileSettings() {
     updateProfile: updateProfileMutation.mutateAsync,
     uploadAvatar: uploadAvatarMutation.mutateAsync,
     changePassword: changePasswordMutation.mutateAsync,
+    setup2fa: setup2faMutation.mutateAsync,
+    verify2fa: verify2faMutation.mutateAsync,
+    disable2fa: disable2faMutation.mutateAsync,
     update2fa: update2faMutation.mutateAsync,
     revokeOtherSessions: revokeSessionsMutation.mutateAsync,
     isUpdatingAvatar: uploadAvatarMutation.isPending,

@@ -53,6 +53,24 @@ export const settingsService = {
     return res?.data ?? res;
   },
 
+  setup2fa: async () => {
+    const res = await apiClient.post(API_ENDPOINTS.SETTINGS.PROFILE_2FA_SETUP, {});
+    return res?.data ?? res;
+  },
+
+  verify2fa: async ({ code }) => {
+    const res = await apiClient.post(API_ENDPOINTS.SETTINGS.PROFILE_2FA_VERIFY, { code });
+    return res?.data ?? res;
+  },
+
+  disable2fa: async ({ password, code }) => {
+    const res = await apiClient.post(API_ENDPOINTS.SETTINGS.PROFILE_2FA_DISABLE, {
+      password,
+      code,
+    });
+    return res?.data ?? res;
+  },
+
   update2fa: async (data) => {
     const res = await apiClient.post(API_ENDPOINTS.SETTINGS.PROFILE_2FA, data);
     return res?.data ?? res;

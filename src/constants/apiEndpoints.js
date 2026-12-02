@@ -1,6 +1,7 @@
 export const API_ENDPOINTS = {
   AUTH: {
     LOGIN: '/auth/login',
+    LOGIN_2FA: '/auth/login/2fa',
     REGISTER: '/auth/register',
     LOGOUT: '/auth/logout',
     ME: '/auth/me',
@@ -17,6 +18,7 @@ export const API_ENDPOINTS = {
     ASSIGNMENT: (id) => `/tickets/${id}/assignment`,
     COMMENTS: (id) => `/tickets/${id}/comments`,
     HISTORY: (id) => `/tickets/${id}/history`,
+    RATING: (id) => `/tickets/${id}/rating`,
     EXPORT: '/tickets/export',
     CUSTOMERS: '/tickets/customers',
     AGENTS_OPEN: '/tickets/agents',
@@ -39,6 +41,7 @@ export const API_ENDPOINTS = {
   DASHBOARD: {
     BASE: '/dashboard',
   },
+  SEARCH: '/search',
   NOTIFICATIONS: {
     BASE: '/notifications',
     MARK_READ: (id) => `/notifications/${id}/read`,
@@ -75,6 +78,8 @@ export const API_ENDPOINTS = {
     INVITATIONS: '/team/invitations',
     RESEND_INVITATION: (id) => `/team/invitations/${id}/resend`,
     REVOKE_INVITATION: (id) => `/team/invitations/${id}`,
+    INVITE_VALIDATE: '/team/invitations/validate',
+    INVITE_ACCEPT: '/team/invitations/accept',
     MEMBERS: '/team/members',
   },
   SETTINGS: {
@@ -84,6 +89,9 @@ export const API_ENDPOINTS = {
     PROFILE_AVATAR: '/settings/profile/avatar',
     PROFILE_PASSWORD: '/settings/profile/password',
     PROFILE_2FA: '/settings/profile/2fa',
+    PROFILE_2FA_SETUP: '/settings/profile/2fa/setup',
+    PROFILE_2FA_VERIFY: '/settings/profile/2fa/verify',
+    PROFILE_2FA_DISABLE: '/settings/profile/2fa/disable',
     SESSIONS: '/settings/sessions',
     SESSIONS_REVOKE_OTHERS: '/settings/sessions/revoke-others',
     TEAM: '/settings/team',

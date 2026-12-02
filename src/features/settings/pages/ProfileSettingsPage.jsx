@@ -30,7 +30,9 @@ export default function ProfileSettingsPage() {
     updateProfile,
     uploadAvatar,
     changePassword,
-    update2fa,
+    setup2fa,
+    verify2fa,
+    disable2fa,
     revokeOtherSessions,
     isUpdatingAvatar,
   } = useProfileSettings();
@@ -274,14 +276,16 @@ export default function ProfileSettingsPage() {
         onChangePassword={changePassword}
       />
 
-      {/* Manage 2FA Dialog — keyed by the saved 2FA state so the local toggle
-          always re-initializes from the server value, never a stale one */}
+      {/* Manage 2FA Dialog */}
       <Manage2faDialog
         key={profile?.two_factor_enabled ? '2fa-on' : '2fa-off'}
         isOpen={is2faModalOpen}
         onClose={() => setIs2faModalOpen(false)}
-        isEnabled={profile?.two_factor_enabled}
-        onToggle2fa={update2fa}
+        isEnabled={Boolean(profile?.two_factor_enabled)}
+        recoveryCodesRemaining={profile?.two_factor_recovery_codes_remaining ?? 0}
+        onSetup2fa={setup2fa}
+        onVerify2fa={verify2fa}
+        onDisable2fa={disable2fa}
       />
     </div>
   );

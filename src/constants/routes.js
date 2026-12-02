@@ -2,6 +2,7 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/signin',
   REGISTER: '/signup',
+  ACCEPT_INVITATION: '/accept-invitation',
   DASHBOARD: '/',
   CATEGORIES: '/categories',
   TICKETS: '/tickets',

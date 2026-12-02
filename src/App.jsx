@@ -27,6 +27,7 @@ import InviteMemberPage from './features/team/pages/InviteMemberPage';
 import AuthLayout from './layouts/AuthLayout/AuthLayout';
 import LoginPage from './features/auth/pages/LoginPage';
 import RegisterPage from './features/auth/pages/RegisterPage';
+import AcceptInvitationPage from './features/auth/pages/AcceptInvitationPage';
 import AppLoader from './components/feedback/AppLoader/AppLoader';
 import RoleGuard from './components/RoleGuard/RoleGuard';
 import AccessDenied from './components/AccessDenied/AccessDenied';
@@ -86,6 +87,9 @@ export default function App() {
   return (
     <Routes>
       {/* Public Authentication Routes */}
+      <Route element={<AuthLayout />}>
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      </Route>
       <Route element={<PublicRoute />}>
         <Route element={<AuthLayout />}>
           <Route path="/signin" element={<LoginPage />} />

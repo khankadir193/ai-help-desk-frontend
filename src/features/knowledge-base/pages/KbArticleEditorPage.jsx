@@ -13,6 +13,7 @@ import { useArticleEditor } from '../hooks/useArticleEditor';
 import { useKbCategories } from '../hooks/useCategories';
 import { useDelayedSkeleton } from '../hooks/useDelayedSkeleton';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { useAiStatus } from '../../tickets/hooks/useTickets';
 import { canAccess } from '../../../lib/accessControl';
 import { getErrorMessage } from '../../../utils/errorHandler';
 import kbService from '../services/kbService';
@@ -21,6 +22,8 @@ import './KbArticleEditorPage.css';
 export default function KbArticleEditorPage({ mode: propMode }) {
   const { id } = useParams();
   const { user, role } = useAuth();
+  const { data: aiStatus } = useAiStatus();
+  const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
   const canPublish = canAccess(user || role, 'kb-publish');
   const mode = propMode || (id ? 'edit' : 'create');
 
@@ -56,6 +59,7 @@ export default function KbArticleEditorPage({ mode: propMode }) {
 
   // Fetch AI suggestion when title or content changes (debounced)
   useEffect(() => {
+    if (!isAiEnabled) return undefined;
     if (formData.title && formData.title.length > 5) {
       let cancelled = false;
       const timer = setTimeout(async () => {
@@ -87,7 +91,7 @@ export default function KbArticleEditorPage({ mode: propMode }) {
         clearTimeout(timer);
       };
     }
-  }, [formData.title, formData.summary, formData.content]);
+  }, [formData.title, formData.summary, formData.content, isAiEnabled]);
 
   const handleInsertSuggestion = (suggestionText) => {
     const tipHtml = `
@@ -199,13 +203,15 @@ export default function KbArticleEditorPage({ mode: propMode }) {
             ownerName={initialArticle?.author_name || 'Maya Chen'}
           />
 
-          <AiWritingHelp
-            suggestion={aiSuggestion}
-            isAiGenerated={isAiGenerated}
-            error={aiError}
-            isLoading={isLoadingAi}
-            onInsertSuggestion={handleInsertSuggestion}
-          />
+          {isAiEnabled && (
+            <AiWritingHelp
+              suggestion={aiSuggestion}
+              isAiGenerated={isAiGenerated}
+              error={aiError}
+              isLoading={isLoadingAi}
+              onInsertSuggestion={handleInsertSuggestion}
+            />
+          )}
         </div>
       </div>
 

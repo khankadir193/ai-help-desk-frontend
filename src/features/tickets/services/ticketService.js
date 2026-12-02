@@ -247,16 +247,42 @@ export const ticketService = {
     return response?.data?.suggestion ?? response?.suggestion ?? response;
   },
 
-  checkAiHealth: async (options = {}) => {
+  getAiStatus: async (options = {}) => {
     try {
       const response = await apiClient.get(API_ENDPOINTS.AI.HEALTH, {
         signal: options?.signal,
       });
-      const data = response?.data ?? response;
-      return Boolean(data?.available);
+      const data = response?.data ?? response ?? {};
+      return {
+        available: Boolean(data?.available),
+        ai_enabled: data?.ai_enabled !== false,
+        provider_configured: data?.provider_configured !== false,
+        draft_mode: data?.draft_mode || 'ON_REQUEST',
+        default_tone: data?.default_tone || 'FRIENDLY_PROFESSIONAL',
+      };
     } catch {
-      return false;
+      return {
+        available: false,
+        ai_enabled: true,
+        provider_configured: false,
+        draft_mode: 'ON_REQUEST',
+        default_tone: 'FRIENDLY_PROFESSIONAL',
+      };
     }
+  },
+
+  checkAiHealth: async (options = {}) => {
+    const status = await ticketService.getAiStatus(options);
+    return Boolean(status.available);
+  },
+
+  submitTicketRating: async (ticketId, { rating, comment } = {}) => {
+    const body = { rating };
+    if (typeof comment === 'string' && comment.trim()) {
+      body.comment = comment.trim();
+    }
+    const response = await apiClient.post(API_ENDPOINTS.TICKETS.RATING(ticketId), body);
+    return response?.data?.rating ?? response?.rating ?? response;
   },
 };
 
