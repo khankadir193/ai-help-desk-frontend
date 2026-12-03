@@ -2,6 +2,8 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/signin',
   REGISTER: '/signup',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
   ACCEPT_INVITATION: '/accept-invitation',
   DASHBOARD: '/',
   CATEGORIES: '/categories',

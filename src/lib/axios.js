@@ -7,6 +7,10 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1'
 ).replace(/\/+$/, '');
 
+const SAFE_METHODS = new Set(['get', 'head', 'options']);
+let cachedCsrfToken = null;
+let csrfTokenPromise = null;
+
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -14,25 +18,81 @@ const apiClient = axios.create({
   },
   // 60s timeout to tolerate Render free-tier cold starts
   timeout: 60000,
-  // Required so HttpOnly session cookies (helpdesk.sid) are sent with requests
+  // Required so HttpOnly session cookies (helpdesk.sid) and CSRF cookies are sent
   withCredentials: true,
 });
 
-// Response Interceptor: Centralized Error Normalization & Session Expiry Notification
+export function clearCsrfToken() {
+  cachedCsrfToken = null;
+}
+
+export async function ensureCsrfToken(forceRefresh = false) {
+  if (!forceRefresh && cachedCsrfToken) {
+    return cachedCsrfToken;
+  }
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = apiClient
+      .get('/auth/csrf-token')
+      .then((payload) => {
+        cachedCsrfToken =
+          payload?.data?.csrfToken || payload?.csrfToken || null;
+        return cachedCsrfToken;
+      })
+      .finally(() => {
+        csrfTokenPromise = null;
+      });
+  }
+  return csrfTokenPromise;
+}
+
+// Request Interceptor: Attach CSRF token and X-Requested-With on state-changing requests
+apiClient.interceptors.request.use(async (config) => {
+  config.headers = config.headers || {};
+  config.headers['X-Requested-With'] = 'XMLHttpRequest';
+
+  const method = String(config.method || 'get').toLowerCase();
+  if (!SAFE_METHODS.has(method)) {
+    const token = await ensureCsrfToken();
+    if (token) {
+      config.headers['X-CSRF-Token'] = token;
+    }
+  }
+  return config;
+});
+
+// Response Interceptor: Centralized Error Normalization, CSRF Retry & Session Expiry
 apiClient.interceptors.response.use(
   (response) => response.data,
-  (error) => {
-    // Expose the HTTP status at the top level so callers can branch on it
-    // (e.g. 403 = no access) without digging into error.response. Purely
-    // additive — error.response and error.response.status are unchanged.
-    error.status = error.response?.status;
+  async (error) => {
+    const status = error.response?.status;
+    error.status = status;
 
-    // Attach clean user-facing error message
+    // Transparently refresh CSRF token and retry once if token rotated or expired
+    if (
+      status === 403 &&
+      error.config &&
+      !error.config._csrfRetried &&
+      String(error.response?.data?.message || '')
+        .toLowerCase()
+        .includes('csrf')
+    ) {
+      error.config._csrfRetried = true;
+      clearCsrfToken();
+      try {
+        const freshToken = await ensureCsrfToken(true);
+        if (freshToken) {
+          error.config.headers = error.config.headers || {};
+          error.config.headers['X-CSRF-Token'] = freshToken;
+          return apiClient.request(error.config);
+        }
+      } catch {
+        // Fall through to standard error handling
+      }
+    }
+
     error.userMessage = getErrorMessage(error);
 
-    // If an authenticated request encounters 401 (excluding auth endpoints like /me, /login, /register),
-    // broadcast session expiry so the auth layer can sync without infinite loops.
-    if (error.response?.status === 401) {
+    if (status === 401) {
       const requestUrl = error.config?.url || '';
       const isAuthEndpoint =
         requestUrl.includes('/auth/me') ||
@@ -40,12 +100,12 @@ apiClient.interceptors.response.use(
         requestUrl.includes('/auth/register');
 
       if (!isAuthEndpoint) {
+        clearCsrfToken();
         window.dispatchEvent(new CustomEvent('auth:session-expired'));
       }
     }
 
-    // If a request returns 403 (excluding /auth/me), notify the auth layer to refetch fresh permissions
-    if (error.response?.status === 403) {
+    if (status === 403) {
       const requestUrl = error.config?.url || '';
       if (!requestUrl.includes('/auth/me')) {
         window.dispatchEvent(new CustomEvent('auth:permission-denied'));

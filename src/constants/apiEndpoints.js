@@ -1,8 +1,11 @@
 export const API_ENDPOINTS = {
   AUTH: {
+    CSRF_TOKEN: '/auth/csrf-token',
     LOGIN: '/auth/login',
     LOGIN_2FA: '/auth/login/2fa',
     REGISTER: '/auth/register',
+    FORGOT_PASSWORD: '/auth/forgot-password',
+    RESET_PASSWORD: '/auth/reset-password',
     LOGOUT: '/auth/logout',
     ME: '/auth/me',
   },

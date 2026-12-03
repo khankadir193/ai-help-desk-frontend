@@ -227,6 +227,12 @@ export default function LoginForm({ onSuccess }) {
                 </button>
               }
             />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4 }}>
+              <Link to={ROUTES.FORGOT_PASSWORD} className={styles.switchLink} style={{ marginLeft: 0 }}>
+                Forgot password?
+              </Link>
+            </div>
           </div>
         )}
 

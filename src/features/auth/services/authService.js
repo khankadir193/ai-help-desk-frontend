@@ -1,4 +1,4 @@
-import apiClient from '../../../lib/axios';
+import apiClient, { clearCsrfToken } from '../../../lib/axios';
 import { API_ENDPOINTS } from '../../../constants/apiEndpoints';
 
 export const authService = {
@@ -82,6 +82,23 @@ export const authService = {
    */
   logout: async () => {
     const response = await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT, {});
+    clearCsrfToken();
+    return response;
+  },
+
+  forgotPassword: async (email) => {
+    const response = await apiClient.post(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, {
+      email: (email || '').trim().toLowerCase(),
+    });
+    return response;
+  },
+
+  resetPassword: async ({ token, password }) => {
+    const response = await apiClient.post(API_ENDPOINTS.AUTH.RESET_PASSWORD, {
+      token: String(token || '').trim(),
+      password,
+    });
+    clearCsrfToken();
     return response;
   },
 };
