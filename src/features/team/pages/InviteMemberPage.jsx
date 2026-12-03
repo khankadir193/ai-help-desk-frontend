@@ -74,7 +74,7 @@ export default function InviteMemberPage() {
   });
 
   // Submission Hook
-  const { submitInvitation, isSubmitting } = useInviteSubmit();
+  const { submitInvitation, resendInvitation, isSubmitting } = useInviteSubmit();
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isDiscardDialogOpen, setIsDiscardDialogOpen] = useState(false);
@@ -145,19 +145,28 @@ export default function InviteMemberPage() {
     }
   };
 
-  // Perform invitation submission (optionally resending/updating an active pending invite)
+  // Perform invitation submission (using existing resend endpoint when pending role/team match)
   const submitInvitationRequest = async (resendIfPending = false) => {
     try {
       setServerError(null);
       if (!resendIfPending) {
         setPendingConflict(null);
       }
-      const invitation = await submitInvitation({
-        email: values.email.trim().toLowerCase(),
-        role: values.role,
-        team: values.team,
-        ...(resendIfPending ? { resendIfPending: true } : {}),
-      });
+
+      const useExistingResendEndpoint =
+        resendIfPending &&
+        pendingConflict?.id &&
+        pendingConflict.role === values.role &&
+        pendingConflict.team === values.team;
+
+      const invitation = useExistingResendEndpoint
+        ? await resendInvitation(pendingConflict.id)
+        : await submitInvitation({
+            email: values.email.trim().toLowerCase(),
+            role: values.role,
+            team: values.team,
+            ...(resendIfPending ? { resendIfPending: true } : {}),
+          });
 
       // Report the REAL delivery outcome — never claim "Sent" for an
       // unsent email. The Members tab shows a matching toast.
@@ -170,6 +179,7 @@ export default function InviteMemberPage() {
       navigate('/team', {
         state: {
           invitedEmail: values.email.trim().toLowerCase(),
+          isResend: Boolean(resendIfPending),
           deliveryFailed,
         },
       });

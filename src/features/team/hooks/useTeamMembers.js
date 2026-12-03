@@ -50,7 +50,7 @@ export function useTeamMembers() {
     refetch,
   } = useQuery({
     queryKey: ['team', 'members', queryParams],
-    queryFn: ({ signal }) => teamService.listMembers(queryParams, signal),
+    queryFn: ({ signal }) => teamService.listMembers(queryParams, { signal }),
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 3,
   });

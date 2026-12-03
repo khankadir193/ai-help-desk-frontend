@@ -45,7 +45,12 @@ export default function TeamMembersPage() {
             message: `Invitation created for ${location.state.invitedEmail}, but the email could not be sent. Use Resend to try again.`,
             isError: true,
           }
-        : { message: `Invitation sent to ${location.state.invitedEmail}`, isError: false };
+        : {
+            message: location.state.isResend
+              ? `Invitation resent to ${location.state.invitedEmail}`
+              : `Invitation sent to ${location.state.invitedEmail}`,
+            isError: false,
+          };
     }
     return null;
   });
