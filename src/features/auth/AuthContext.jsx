@@ -17,7 +17,7 @@ export default function AuthProvider({ children }) {
         return await authService.getMe();
       } catch (err) {
         // If unauthenticated (401), resolve cleanly to null without throwing
-        if (err.response?.status === 401) {
+        if (err?.status === 401 || err?.response?.status === 401) {
           return null;
         }
         throw err;
@@ -25,10 +25,10 @@ export default function AuthProvider({ children }) {
     },
     staleTime: 1000 * 60 * 2, // 2 minutes for mount deduplication
     retry: false,
-    // Always refresh effective permissions when the tab regains focus so Admin
-    // edits in Roles & permissions apply immediately without re-login.
-    refetchOnWindowFocus: 'always',
-    refetchInterval: 1000 * 60 * 3, // Auto-refetch every 3 minutes
+    // Refresh effective permissions on focus/interval only while authenticated
+    // so unauthenticated screens do not repeatedly fire /auth/me -> 401.
+    refetchOnWindowFocus: (query) => (query.state.data ? 'always' : false),
+    refetchInterval: (query) => (query.state.data ? 1000 * 60 * 3 : false),
   });
 
   // Login mutation
@@ -147,19 +147,11 @@ export default function AuthProvider({ children }) {
       queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
     };
 
-    const handleWindowFocus = () => {
-      if (queryClient.getQueryData(AUTH_QUERY_KEY)) {
-        queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
-      }
-    };
-
     window.addEventListener('auth:session-expired', handleSessionExpired);
     window.addEventListener('auth:permission-denied', handlePermissionDenied);
-    window.addEventListener('focus', handleWindowFocus);
     return () => {
       window.removeEventListener('auth:session-expired', handleSessionExpired);
       window.removeEventListener('auth:permission-denied', handlePermissionDenied);
-      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [queryClient]);
 

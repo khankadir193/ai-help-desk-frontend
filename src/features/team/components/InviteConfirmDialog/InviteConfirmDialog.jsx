@@ -6,6 +6,8 @@ export default function InviteConfirmDialog({
   isOpen,
   onClose,
   onConfirm,
+  onResendPending,
+  pendingConflict = null,
   email,
   role,
   team,
@@ -59,21 +61,39 @@ export default function InviteConfirmDialog({
             Back to edit
           </button>
 
-          <button
-            type="button"
-            className="invite-confirm-btn-send"
-            onClick={onConfirm}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <span className="invite-btn-spinner-wrap">
-                <span className="invite-btn-spinner" aria-hidden="true" />
-                Sending invitation…
-              </span>
-            ) : (
-              'Send invitation'
-            )}
-          </button>
+          {pendingConflict && onResendPending ? (
+            <button
+              type="button"
+              className="invite-confirm-btn-send"
+              onClick={onResendPending}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <span className="invite-btn-spinner-wrap">
+                  <span className="invite-btn-spinner" aria-hidden="true" />
+                  Resending invitation…
+                </span>
+              ) : (
+                'Resend & update invitation'
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="invite-confirm-btn-send"
+              onClick={onConfirm}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <span className="invite-btn-spinner-wrap">
+                  <span className="invite-btn-spinner" aria-hidden="true" />
+                  Sending invitation…
+                </span>
+              ) : (
+                'Send invitation'
+              )}
+            </button>
+          )}
         </div>
       </div>
     </Modal>

@@ -16,6 +16,7 @@ import InvitationReviewCard from '../components/InvitationReviewCard/InvitationR
 import WhatHappensNextCard from '../components/WhatHappensNextCard/WhatHappensNextCard';
 import InviteConfirmDialog from '../components/InviteConfirmDialog/InviteConfirmDialog';
 import Modal from '../../../components/ui/Modal/Modal';
+import { getErrorMessage } from '../../../utils/errorHandler';
 import './InviteMemberPage.css';
 
 export default function InviteMemberPage() {
@@ -78,6 +79,7 @@ export default function InviteMemberPage() {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isDiscardDialogOpen, setIsDiscardDialogOpen] = useState(false);
   const [serverError, setServerError] = useState(null);
+  const [pendingConflict, setPendingConflict] = useState(null);
   const [statusLabel, setStatusLabel] = useState('Draft · Not sent');
 
   // Beforeunload listener for unsaved changes guard
@@ -136,26 +138,32 @@ export default function InviteMemberPage() {
   // Open review confirmation dialog
   const handleReviewClick = () => {
     setServerError(null);
+    setPendingConflict(null);
     const isValid = validate();
     if (isValid) {
       setIsConfirmOpen(true);
     }
   };
 
-  // Perform invitation submission
-  const handleConfirmSend = async () => {
+  // Perform invitation submission (optionally resending/updating an active pending invite)
+  const submitInvitationRequest = async (resendIfPending = false) => {
     try {
       setServerError(null);
+      if (!resendIfPending) {
+        setPendingConflict(null);
+      }
       const invitation = await submitInvitation({
         email: values.email.trim().toLowerCase(),
         role: values.role,
         team: values.team,
+        ...(resendIfPending ? { resendIfPending: true } : {}),
       });
 
       // Report the REAL delivery outcome — never claim "Sent" for an
       // unsent email. The Members tab shows a matching toast.
       const deliveryFailed = invitation?.email_delivery?.sent === false;
       setStatusLabel(deliveryFailed ? 'Created · email not sent' : 'Sent');
+      setPendingConflict(null);
       setIsConfirmOpen(false);
 
       // Redirect to /team (Members tab) where pending invite appears
@@ -168,17 +176,27 @@ export default function InviteMemberPage() {
     } catch (err) {
       const msg =
         err?.response?.data?.message ||
-        err?.message ||
+        getErrorMessage(err) ||
         'Failed to send invitation. Please try again.';
 
       setServerError(msg);
 
-      // If duplicate or active member error, also set on email field inline
+      const details = err?.response?.data?.details;
       if (err?.response?.status === 409) {
         setFieldError('email', msg);
+        if (details?.code === 'INVITATION_PENDING' && details?.invitation) {
+          setPendingConflict(details.invitation);
+        } else {
+          setPendingConflict(null);
+        }
+      } else {
+        setPendingConflict(null);
       }
     }
   };
+
+  const handleConfirmSend = () => submitInvitationRequest(false);
+  const handleConfirmResend = () => submitInvitationRequest(true);
 
   // Handle Discard Confirmation
   const handleConfirmDiscard = () => {
@@ -243,8 +261,14 @@ export default function InviteMemberPage() {
       {/* Confirm and Send Modal Dialog */}
       <InviteConfirmDialog
         isOpen={isConfirmOpen}
-        onClose={() => setIsConfirmOpen(false)}
+        onClose={() => {
+          setIsConfirmOpen(false);
+          setServerError(null);
+          setPendingConflict(null);
+        }}
         onConfirm={handleConfirmSend}
+        onResendPending={handleConfirmResend}
+        pendingConflict={pendingConflict}
         email={values.email}
         role={values.role}
         team={values.team}
