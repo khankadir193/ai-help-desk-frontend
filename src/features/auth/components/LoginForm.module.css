@@ -48,6 +48,48 @@
   height: 40px;
 }
 
+.fieldsStackWithForgot {
+  margin-bottom: 0;
+}
+
+.authForgotRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.authForgotLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 0;
+  margin: -4px 0;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  line-height: 1.4;
+  color: var(--color-primary);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast);
+}
+
+.authForgotLink:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.authForgotLink:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.actionLink {
+  display: block;
+  text-decoration: none;
+}
+
 .submitButton {
   height: 40px !important;
 }
@@ -145,6 +187,12 @@
   text-decoration: underline;
 }
 
+.switchLink:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 .switchLink:hover .switchArrow {
   transform: translateX(3px);
 }
@@ -183,6 +231,9 @@
   .fieldsStack {
     gap: var(--space-2);
     margin-bottom: var(--space-2);
+  }
+  .fieldsStack.fieldsStackWithForgot {
+    margin-bottom: 0;
   }
   .fieldsStack input,
   .submitButton {
