@@ -142,7 +142,7 @@ function CategoryFormFields({
           disabled={isSubmitting}
           required
           maxLength={MAX_NAME_LENGTH + 10}
-          autoFocus
+          data-autofocus
         />
       </div>
 

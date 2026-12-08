@@ -4,7 +4,10 @@ import Icon from '../../Icon/Icon';
 import styles from './Modal.module.css';
 
 const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const FORM_FIELD_SELECTOR =
+  'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 
 export default function Modal({
   isOpen,
@@ -16,35 +19,69 @@ export default function Modal({
   size = 'md',
 }) {
   const modalRef = useRef(null);
+  const closeButtonRef = useRef(null);
   const previouslyFocused = useRef(null);
+  const onCloseRef = useRef(onClose);
 
-  // Close on Escape, trap Tab focus & lock body scroll
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Move focus into dialog on open, restore on close, trap Tab focus & lock body scroll
   useEffect(() => {
     if (!isOpen) return;
 
-    // Move focus into the dialog and remember the trigger to restore it
-    previouslyFocused.current = document.activeElement;
     const modal = modalRef.current;
+    const active = document.activeElement;
+    if (active && (!modal || !modal.contains(active))) {
+      previouslyFocused.current = active;
+    }
+
     if (modal) {
-      const focusable = modal.querySelectorAll(FOCUSABLE_SELECTOR);
-      (focusable[0] || modal).focus();
+      const currentActive = document.activeElement;
+      const hasFocusInside =
+        currentActive &&
+        modal.contains(currentActive) &&
+        currentActive !== modal &&
+        currentActive !== closeButtonRef.current;
+
+      if (!hasFocusInside) {
+        const autoFocusTarget = modal.querySelector(
+          '[data-autofocus]:not([disabled])'
+        );
+        const firstFormField = modal.querySelector(FORM_FIELD_SELECTOR);
+        (autoFocusTarget || firstFormField || modal).focus();
+      }
     }
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current?.();
         return;
       }
       // Keep Tab focus inside the dialog
       if (e.key === 'Tab' && modalRef.current) {
-        const items = modalRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
-        if (items.length === 0) return;
+        const currentModal = modalRef.current;
+        const items = Array.from(
+          currentModal.querySelectorAll(FOCUSABLE_SELECTOR)
+        ).filter(
+          (el) => !el.closest('[hidden]') && el.getAttribute('aria-hidden') !== 'true'
+        );
+        if (items.length === 0) {
+          e.preventDefault();
+          currentModal.focus();
+          return;
+        }
         const first = items[0];
         const last = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        const activeEl = document.activeElement;
+        if (!currentModal.contains(activeEl) || activeEl === currentModal) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && activeEl === first) {
           e.preventDefault();
           last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
+        } else if (!e.shiftKey && activeEl === last) {
           e.preventDefault();
           first.focus();
         }
@@ -60,11 +97,12 @@ export default function Modal({
       document.body.style.overflow = previousOverflow;
       // Restore focus to the element that opened the dialog
       const trigger = previouslyFocused.current;
-      if (trigger && typeof trigger.focus === 'function') {
+      previouslyFocused.current = null;
+      if (trigger && trigger.isConnected && typeof trigger.focus === 'function') {
         trigger.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -82,7 +120,7 @@ export default function Modal({
       className={styles.backdrop}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          onClose();
+          onCloseRef.current?.();
         }
       }}
       role="presentation"
@@ -110,9 +148,10 @@ export default function Modal({
             )}
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             className={styles.closeButton}
-            onClick={onClose}
+            onClick={() => onCloseRef.current?.()}
             aria-label="Close dialog"
           >
             <Icon name="x" size={18} strokeWidth={2} />

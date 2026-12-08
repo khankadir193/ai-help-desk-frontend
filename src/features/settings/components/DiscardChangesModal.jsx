@@ -19,7 +19,7 @@ export default function DiscardChangesModal({
             type="button"
             className="discard-modal__btn-stay"
             onClick={onStay}
-            autoFocus
+            data-autofocus
           >
             Stay
           </button>

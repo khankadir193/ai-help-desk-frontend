@@ -13,22 +13,40 @@ export default function ConfirmDeleteDialog({
 }) {
   const dialogRef = useRef(null);
   const cancelBtnRef = useRef(null);
+  const previouslyFocused = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const isDeletingRef = useRef(isDeleting);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    isDeletingRef.current = isDeleting;
+  }, [onClose, isDeleting]);
 
   useEffect(() => {
     if (!isOpen) return;
+
+    const dialog = dialogRef.current;
+    const active = document.activeElement;
+    if (active && (!dialog || !dialog.contains(active))) {
+      previouslyFocused.current = active;
+    }
 
     // Focus cancel button on open
     cancelBtnRef.current?.focus();
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isDeleting) {
-        onClose();
+      if (e.key === 'Escape' && !isDeletingRef.current) {
+        onCloseRef.current?.();
       }
       // Simple focus trap
       if (e.key === 'Tab' && dialogRef.current) {
         const focusables = dialogRef.current.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
 
@@ -43,8 +61,15 @@ export default function ConfirmDeleteDialog({
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isDeleting, onClose]);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      const trigger = previouslyFocused.current;
+      previouslyFocused.current = null;
+      if (trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+        trigger.focus();
+      }
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
