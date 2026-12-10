@@ -9,7 +9,6 @@ import {
 import { normalizeAiSummaryResult } from '../utils/aiAdapters';
 import { getErrorMessage } from '../../../utils/errorHandler';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
-import Icon from '../../../components/Icon/Icon';
 import styles from './AiAssistancePanel.module.css';
 
 export default function AiAssistancePanel({ ticket }) {
@@ -55,10 +54,7 @@ export default function AiAssistancePanel({ ticket }) {
   return (
     <div className={styles.card} aria-label="AI assistance">
       <div className={styles.header}>
-        <h3 className={styles.title}>
-          <Icon name="sparkle" size={15} className={styles.titleIcon} />
-          <span>AI assistance</span>
-        </h3>
+        <h3 className={styles.title}>AI assistance</h3>
         {isGenerating && <Spinner size="sm" />}
       </div>
 

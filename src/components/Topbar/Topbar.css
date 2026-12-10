@@ -111,16 +111,15 @@
 
 .topbar__search-kbd {
   position: absolute;
-  right: 8px;
+  right: 10px;
   display: inline-flex;
   align-items: center;
-  padding: 2px 5px;
+  padding: 0;
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-muted);
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  color: var(--text-subtle);
+  background-color: transparent;
+  border: none;
   pointer-events: none;
   user-select: none;
 }

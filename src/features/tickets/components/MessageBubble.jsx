@@ -37,7 +37,7 @@ export default function MessageBubble({ message, isOriginalDescription = false, 
     <div className={`${styles.messageCard} ${variantClass}`}>
       <div className={styles.header}>
         <div className={styles.authorMeta}>
-          <Avatar initials={initials} size="sm" />
+          <Avatar initials={initials} size="md" />
           <div className={styles.authorInfo}>
             <span className={styles.authorName}>{authorName}</span>
             <span className={styles.timestamp}>{formattedTime}</span>

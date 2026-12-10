@@ -1,5 +1,3 @@
-import Avatar from '../../../components/Avatar/Avatar';
-import { formatInitials } from '../utils/ticketFormatters';
 import styles from './TicketInfoCard.module.css';
 
 function formatDateTime(dateStr) {
@@ -18,7 +16,6 @@ export default function TicketInfoCard({ ticket, isStaff = true }) {
   if (!ticket) return null;
 
   const agentName = ticket.assigned_agent_name || null;
-  const agentInitials = agentName ? formatInitials(agentName) : '';
   const categoryName = ticket.category_name || 'General';
   const channel = ticket.source || 'Email';
   const tags = Array.isArray(ticket.tags) ? ticket.tags : [];
@@ -33,10 +30,7 @@ export default function TicketInfoCard({ ticket, isStaff = true }) {
           <div className={styles.fieldItem}>
             <span className={styles.fieldLabel}>Assigned agent</span>
             {agentName ? (
-              <div className={styles.agentValue}>
-                <Avatar initials={agentInitials} size="xs" />
-                <span className={styles.agentName}>{agentName}</span>
-              </div>
+              <span className={styles.fieldValue}>{agentName}</span>
             ) : (
               <div className={styles.unassignedValue}>
                 <span className={styles.unassignedIcon}>○</span>
@@ -60,13 +54,7 @@ export default function TicketInfoCard({ ticket, isStaff = true }) {
           <div className={styles.fieldItem}>
             <span className={styles.fieldLabel}>Tags</span>
             {tags.length > 0 ? (
-              <div className={styles.tagsContainer}>
-                {tags.map((tag, idx) => (
-                  <span key={idx} className={styles.tagChip}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
+              <span className={styles.fieldValue}>{tags.join(', ')}</span>
             ) : (
               <span className={styles.emptyTags}>None</span>
             )}

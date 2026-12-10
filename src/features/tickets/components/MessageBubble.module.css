@@ -1,26 +1,26 @@
 .messageCard {
   border-radius: 12px;
-  padding: 16px 20px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: all 0.15s ease;
 }
 
 .customerCard {
   background: #ffffff;
-  border: 1px solid var(--color-border, #E2E8F0);
-}
-
-.agentReplyCard {
-  background: #F8FAFC;
   border: 1px solid #E2E8F0;
 }
 
+.agentReplyCard {
+  background: #F4F7FF;
+  border: 1px solid #DCE5FE;
+}
+
 .internalNoteCard {
-  background: #FEFCE8;
-  border: 1px dashed #FCD34D;
+  background: #FEF9E7;
+  border: 1.5px dashed #F3CD68;
 }
 
 .header {
@@ -40,18 +40,20 @@
 .authorInfo {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .authorName {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #0F172A;
+  line-height: 1.3;
 }
 
 .timestamp {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #64748B;
+  line-height: 1.3;
 }
 
 .badgeContainer {
@@ -61,37 +63,37 @@
 
 .customerBadge {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: #475569;
   background: #F1F5F9;
   border: 1px solid #E2E8F0;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 9999px;
 }
 
 .agentBadge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 11px;
-  font-weight: 600;
-  color: #2563EB;
-  background: #EFF6FF;
-  border: 1px solid #BFDBFE;
-  padding: 2px 8px;
+  font-weight: 500;
+  color: #4F46E5;
+  background: #E8EEFF;
+  border: 1px solid #C7D7FE;
+  padding: 3px 10px;
   border-radius: 9999px;
 }
 
 .internalBadge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 11px;
-  font-weight: 600;
-  color: #D97706;
-  background: #FEF3C7;
-  border: 1px solid #FDE68A;
-  padding: 2px 8px;
+  font-weight: 500;
+  color: #B45309;
+  background: #FFFDF5;
+  border: 1px solid #F3D17A;
+  padding: 3px 10px;
   border-radius: 9999px;
 }
 
@@ -106,8 +108,8 @@
 }
 
 .bodyText {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: #1E293B;
   margin: 0;
   white-space: pre-wrap;
@@ -115,7 +117,7 @@
 }
 
 .internalNoteCard .bodyText {
-  color: #78350F;
+  color: #1E293B;
 }
 
 .attachmentsList {
