@@ -69,6 +69,7 @@ export async function finalizeTicketCreation({
 
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.lists() }),
+      queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.counts() }),
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.detail(newId) }),
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.agents() }),
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -89,16 +90,20 @@ export async function finalizeTicketCreation({
         };
 
   const viewScope = getPermissionScope(user, 'view_tickets');
+  const canCreate = can(user, 'ticket_creation');
   const effectiveAgentId =
     latestTicket?.assigned_agent_id ?? latestTicket?.assigned_agent?.id ?? null;
+  const userId = String(user?.id || '');
+  const isCreator = Boolean(userId) && String(latestTicket?.created_by || '') === userId;
   const canViewCreated =
     Boolean(newId) &&
     (viewScope === 'ALL' ||
+      (canCreate && isCreator) ||
       (viewScope === 'OWN' &&
-        String(latestTicket?.customer_id || '') === String(user?.id || '')) ||
+        (String(latestTicket?.customer_id || '') === userId || isCreator)) ||
       (viewScope === 'ASSIGNED' &&
         Boolean(effectiveAgentId) &&
-        String(effectiveAgentId) === String(user?.id || '')));
+        String(effectiveAgentId) === userId));
 
   const destination = canViewCreated
     ? `/tickets/${newId}`

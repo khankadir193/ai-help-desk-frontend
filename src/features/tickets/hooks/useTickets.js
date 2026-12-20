@@ -73,6 +73,7 @@ export function useCreateTicket() {
     mutationFn: (data) => ticketService.createTicket(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.counts() });
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.agents() });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
@@ -187,6 +188,7 @@ export function useBulkUpdateAssignment() {
       ticketService.bulkUpdateAssignment(ticketIds, assignedAgentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.counts() });
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.agents() });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
@@ -203,6 +205,7 @@ export function useBulkDeleteTickets() {
     mutationFn: (ticketIds) => ticketService.bulkDeleteTickets(ticketIds),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.counts() });
       queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.agents() });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
