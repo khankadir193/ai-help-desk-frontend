@@ -4,6 +4,7 @@ import { can } from '../../../lib/accessControl';
 import { useCategories, useAgentsWithCounts } from '../hooks/useTickets';
 import CustomerFields from './CustomerFields';
 import TagsInput from './TagsInput';
+import AttachmentDropzone from './AttachmentDropzone';
 import WhatHappensNextCard from './WhatHappensNextCard';
 import StatusPill from '../../../components/StatusPill/StatusPill';
 import Icon from '../../../components/Icon/Icon';
@@ -11,7 +12,7 @@ import Spinner from '../../../components/feedback/Spinner/Spinner';
 import { isValidEmail } from '../utils/ticketValidators';
 import styles from './TicketForm.module.css';
 
-const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'PENDING', 'RESOLVED', 'CLOSED'];
+const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const PRIORITY_OPTIONS = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 const SOURCE_OPTIONS = ['Email', 'Phone', 'Chat', 'Web', 'Portal'];
 
@@ -31,6 +32,8 @@ export default function TicketForm({
 
   const firstInputRef = useRef(null);
   const subjectInputRef = useRef(null);
+  const hasAutoFocusedRef = useRef(false);
+  const isSubmittingRef = useRef(false);
 
   const { data: categories = [] } = useCategories();
   const { data: agents = [] } = useAgentsWithCounts({ enabled: canAssign });
@@ -52,10 +55,16 @@ export default function TicketForm({
   const initialAssignedAgentId = initialData?.assigned_agent_id ? String(initialData.assigned_agent_id) : '';
   const initialSource = initialData?.source || (isCustomer ? 'Portal' : 'Email');
   const initialTags = initialData?.tags || [];
+  const initialAttachments = initialData?.attachments || [];
 
   const [customerName, setCustomerName] = useState(initialCustomerName);
   const [customerEmail, setCustomerEmail] = useState(initialCustomerEmail);
   const [customerId, setCustomerId] = useState(initialCustomerId);
+
+  const effectiveCustomerName =
+    isCustomer && !isEditMode ? (user?.name || customerName) : customerName;
+  const effectiveCustomerEmail =
+    isCustomer && !isEditMode ? (user?.email || customerEmail) : customerEmail;
 
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
@@ -65,6 +74,7 @@ export default function TicketForm({
   const [assignedAgentId, setAssignedAgentId] = useState(initialAssignedAgentId);
   const [source, setSource] = useState(initialSource);
   const [tags, setTags] = useState(initialTags);
+  const [attachments, setAttachments] = useState(initialAttachments);
   const [errorMessage, setErrorMessage] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -74,8 +84,8 @@ export default function TicketForm({
   // Validation
   const isTitleValid = title.trim().length > 0 && title.length <= 150;
   const isDescValid = description.trim().length > 0;
-  const isEmailValid = isValidEmail(customerEmail);
-  const isNameValid = customerName.trim().length > 0;
+  const isEmailValid = isValidEmail(effectiveCustomerEmail);
+  const isNameValid = effectiveCustomerName.trim().length > 0;
   const isCategoryValid = Boolean(effectiveCategoryId);
 
   const isFormValid = isTitleValid && isDescValid && isEmailValid && isNameValid && isCategoryValid;
@@ -88,19 +98,20 @@ export default function TicketForm({
   if (!isDescValid) missingCount++;
   if (!isCategoryValid) missingCount++;
 
-  // Calculate dirty state
+  // Calculate dirty state (do not count auto-selected default category as dirty)
   const isDirty = useMemo(() => {
     return (
       title !== initialTitle ||
       description !== initialDescription ||
       customerName !== initialCustomerName ||
       customerEmail !== initialCustomerEmail ||
-      effectiveCategoryId !== initialCategoryId ||
+      (categoryId || '') !== initialCategoryId ||
       assignedAgentId !== initialAssignedAgentId ||
       status !== initialStatus ||
       priority !== initialPriority ||
       source !== initialSource ||
-      tags.length !== initialTags.length
+      tags.length !== initialTags.length ||
+      attachments.length !== initialAttachments.length
     );
   }, [
     title,
@@ -111,7 +122,7 @@ export default function TicketForm({
     initialCustomerName,
     customerEmail,
     initialCustomerEmail,
-    effectiveCategoryId,
+    categoryId,
     initialCategoryId,
     assignedAgentId,
     initialAssignedAgentId,
@@ -123,14 +134,18 @@ export default function TicketForm({
     initialSource,
     tags.length,
     initialTags.length,
+    attachments.length,
+    initialAttachments.length,
   ]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  // Initial focus on the first relevant input
+  // Initial focus on the first relevant input (once on mount, never steal focus while typing)
   useEffect(() => {
+    if (hasAutoFocusedRef.current) return;
+    hasAutoFocusedRef.current = true;
     const timer = setTimeout(() => {
       if (isCustomer) {
         subjectInputRef.current?.focus();
@@ -146,11 +161,12 @@ export default function TicketForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isSubmittingRef.current) return;
     if (!isFormValid) {
       setErrorMessage('Please complete all required fields.');
       return;
     }
+    isSubmittingRef.current = true;
     setErrorMessage('');
     setFieldErrors({});
 
@@ -187,6 +203,7 @@ export default function TicketForm({
       await onSubmit(payload, {
         status,
         assignedAgentId: assignedAgentId || null,
+        attachments: isEditMode ? [] : attachments,
       });
     } catch (err) {
       if (err?.response?.status === 403) {
@@ -203,6 +220,8 @@ export default function TicketForm({
       } else {
         setErrorMessage(err?.response?.data?.message || err?.message || 'Failed to save ticket.');
       }
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -214,8 +233,8 @@ export default function TicketForm({
           <h3 className={styles.cardTitle}>Customer & request</h3>
 
           <CustomerFields
-            customerName={customerName}
-            customerEmail={customerEmail}
+            customerName={effectiveCustomerName}
+            customerEmail={effectiveCustomerEmail}
             disabled={isCustomer}
             isEditMode={isEditMode}
             inputRef={firstInputRef}
@@ -279,6 +298,15 @@ export default function TicketForm({
               <span className={styles.fieldErrorText}>{fieldErrors.description}</span>
             )}
           </div>
+
+          {/* Attachments (uploaded after ticket creation) */}
+          {!isEditMode && (
+            <AttachmentDropzone
+              attachments={attachments}
+              onChange={setAttachments}
+              isEditMode={isEditMode}
+            />
+          )}
         </div>
 
         {/* Right Column: Ticket Settings */}
@@ -429,7 +457,11 @@ export default function TicketForm({
         </div>
       </div>
 
-      {errorMessage && <p className={styles.errorBanner}>{errorMessage}</p>}
+      {errorMessage && (
+        <p className={styles.errorBanner} role="alert">
+          {errorMessage}
+        </p>
+      )}
 
       {/* Bottom Sticky Action Bar */}
       <div className={styles.bottomBar}>

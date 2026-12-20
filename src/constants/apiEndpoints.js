@@ -20,6 +20,7 @@ export const API_ENDPOINTS = {
     STATUS: (id) => `/tickets/${id}/status`,
     ASSIGNMENT: (id) => `/tickets/${id}/assignment`,
     COMMENTS: (id) => `/tickets/${id}/comments`,
+    ATTACHMENTS: (id) => `/tickets/${id}/attachments`,
     HISTORY: (id) => `/tickets/${id}/history`,
     RATING: (id) => `/tickets/${id}/rating`,
     EXPORT: '/tickets/export',

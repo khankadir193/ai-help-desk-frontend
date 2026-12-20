@@ -6,7 +6,8 @@ import Avatar from '../Avatar/Avatar';
 import NotificationsPanel from '../NotificationsPanel/NotificationsPanel';
 import CreateTicketModal from '../../features/tickets/components/CreateTicketModal';
 import { useAuth } from '../../features/auth/hooks/useAuth';
-import { can, canCreateTickets } from '../../lib/accessControl';
+import { useCan } from '../../hooks/useCan';
+import { can } from '../../lib/accessControl';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import searchService from '../../services/searchService';
 import { getErrorMessage } from '../../utils/errorHandler';
@@ -28,9 +29,10 @@ export default function Topbar({
   onRetryNotifications,
   isMarkingAllRead = false,
 }) {
-  const { user, signOut } = useAuth();
+  const { user, isLoading: isAuthLoading, signOut } = useAuth();
   const navigate = useNavigate();
-  const canCreate = canCreateTickets(user);
+  const hasCreatePermission = useCan('ticket_creation');
+  const canCreate = !isAuthLoading && Boolean(user) && hasCreatePermission;
   const searchWrapperRef = useRef(null);
   const searchInputRef = useRef(null);
   const debounceTimerRef = useRef(null);
@@ -315,7 +317,9 @@ export default function Topbar({
 
       {/* Right Controls */}
       <div className="topbar__right">
-        {canCreate && (
+        {isAuthLoading ? (
+          <span className="topbar__btn-new-ticket-skeleton" aria-hidden="true" />
+        ) : canCreate ? (
           <button
             type="button"
             className="topbar__btn-new-ticket"
@@ -324,7 +328,7 @@ export default function Topbar({
           >
             <span className="topbar__btn-new-ticket-label">New ticket</span>
           </button>
-        )}
+        ) : null}
 
         {/* Notifications Trigger & Dropdown */}
         <div className="topbar__notif-wrapper">
@@ -401,7 +405,7 @@ export default function Topbar({
       </div>
 
       {/* New Ticket Dialog */}
-      {isCreateTicketOpen && (
+      {canCreate && isCreateTicketOpen && (
         <CreateTicketModal
           isOpen={isCreateTicketOpen}
           onClose={() => setIsCreateTicketOpen(false)}

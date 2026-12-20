@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import TicketsHeader from '../components/TicketsHeader';
 import TicketTabs from '../components/TicketTabs';
 import TicketFilters from '../components/TicketFilters';
@@ -17,6 +17,7 @@ import {
 } from '../hooks/useTickets';
 import { useBulkSelection } from '../hooks/useBulkSelection';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { useCan } from '../../../hooks/useCan';
 import { can } from '../../../lib/accessControl';
 import { getAccessiblePages } from '../../../config/sections';
 import { useCategories } from '../../categories/hooks/useCategories';
@@ -27,7 +28,11 @@ import './TicketsListPage.css';
 
 export default function TicketsListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { role, user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { role, user, isLoading: isAuthLoading } = useAuth();
+  const hasCreatePermission = useCan('ticket_creation');
+  const canCreate = !isAuthLoading && Boolean(user) && hasCreatePermission;
 
   const isCustomer = role === 'CUSTOMER';
   const isAdmin = role === 'ADMIN';
@@ -117,12 +122,28 @@ export default function TicketsListPage() {
 
   // Toast feedback state
   const [toast, setToast] = useState({ message: '', type: 'success' });
+  const [dismissedIncomingToast, setDismissedIncomingToast] = useState('');
+  const incomingToast = location.state?.toast;
+  const activeToast = toast.message
+    ? toast
+    : incomingToast?.message && incomingToast.message !== dismissedIncomingToast
+      ? { message: incomingToast.message, type: incomingToast.type || 'success' }
+      : { message: '', type: 'success' };
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => {
       setToast((prev) => (prev.message === message ? { message: '', type: 'success' } : prev));
     }, 4500);
   };
+
+  useEffect(() => {
+    if (!incomingToast?.message) return;
+    const timer = setTimeout(() => {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [incomingToast, location.pathname, location.search, navigate]);
 
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -266,14 +287,21 @@ export default function TicketsListPage() {
   return (
     <main className="tickets-page" aria-label="Tickets">
       {/* Toast Notification */}
-      {toast.message && (
-        <div className={`tickets-page__toast tickets-page__toast--${toast.type}`} role="status">
-          <Icon name={toast.type === 'error' ? 'alert-circle' : 'check-circle'} size={18} />
-          <span>{toast.message}</span>
+      {activeToast.message && (
+        <div className={`tickets-page__toast tickets-page__toast--${activeToast.type}`} role="status">
+          <Icon name={activeToast.type === 'error' ? 'alert-circle' : 'check-circle'} size={18} />
+          <span>{activeToast.message}</span>
           <button
             type="button"
             className="tickets-page__toast-close"
-            onClick={() => setToast({ message: '', type: 'success' })}
+            onClick={() => {
+              if (toast.message) {
+                setToast({ message: '', type: 'success' });
+              } else {
+                setDismissedIncomingToast(activeToast.message);
+                navigate(location.pathname + location.search, { replace: true, state: null });
+              }
+            }}
             aria-label="Dismiss toast"
           >
             <Icon name="x" size={14} />
@@ -370,7 +398,7 @@ export default function TicketsListPage() {
         isFiltered={Boolean(q || status.length || priority.length || agent || category.length || dateRange !== 'last_7_days')}
         onClearFilters={handleClearAllFilters}
         onCreateTicket={() => setIsCreateModalOpen(true)}
-        canCreate={can(user, 'ticket_creation')}
+        canCreate={canCreate}
         isStaff={isStaff}
         sort={sort}
         order={order}
@@ -387,12 +415,12 @@ export default function TicketsListPage() {
       />
 
       {/* Create Ticket Modal */}
-      {isCreateModalOpen && (
+      {canCreate && isCreateModalOpen && (
         <CreateTicketModal
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
-          onSuccess={(msg) => {
-            showToast(msg);
+          onSuccess={(msg, type = 'success') => {
+            showToast(msg, type);
             refetch();
           }}
         />

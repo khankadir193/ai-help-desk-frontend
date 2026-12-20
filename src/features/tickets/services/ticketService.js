@@ -73,6 +73,40 @@ export const ticketService = {
   },
 
   /**
+   * Upload validated attachments to a ticket after creation.
+   */
+  uploadAttachments: async (ticketId, attachments = []) => {
+    const readAsDataUrl = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+        reader.readAsDataURL(file);
+      });
+
+    const payload = await Promise.all(
+      attachments.map(async (item) => {
+        const entry = {
+          name: item.name,
+          type: item.type || '',
+          size: item.size,
+        };
+        if (item.file instanceof File) {
+          entry.data = await readAsDataUrl(item.file);
+        } else if (typeof item.data === 'string' && item.data) {
+          entry.data = item.data;
+        }
+        return entry;
+      })
+    );
+
+    const response = await apiClient.post(API_ENDPOINTS.TICKETS.ATTACHMENTS(ticketId), {
+      attachments: payload,
+    });
+    return response?.data?.ticket ?? response?.ticket ?? response;
+  },
+
+  /**
    * Update editable ticket fields.
    */
   updateTicket: async (id, data) => {

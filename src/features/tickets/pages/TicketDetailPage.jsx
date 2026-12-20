@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
+import Icon from '../../../components/Icon/Icon';
 import { useTicket, useAiStatus } from '../hooks/useTickets';
 import { useTicketPermissions } from '../hooks/useTicketPermissions';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -31,6 +32,8 @@ function formatHeaderDateTime(dateStr) {
 
 export default function TicketDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { role, user } = useAuth();
   const isStaff = role === 'AGENT' || role === 'ADMIN';
   const canViewKb = can(user || role, 'knowledge_base');
@@ -41,6 +44,20 @@ export default function TicketDetailPage() {
   const isReplyDraftEnabled = isAiEnabled && aiStatus?.draft_mode !== 'OFF';
   const ticketPermissions = useTicketPermissions(ticket);
   const [draftToUse, setDraftToUse] = useState('');
+  const [dismissedToastMsg, setDismissedToastMsg] = useState('');
+  const incomingToast = location.state?.toast;
+  const activeToast =
+    incomingToast?.message && incomingToast.message !== dismissedToastMsg
+      ? incomingToast
+      : null;
+
+  useEffect(() => {
+    if (!incomingToast?.message) return;
+    const timer = setTimeout(() => {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [incomingToast, location.pathname, location.search, navigate]);
 
   if (isLoading) {
     return (
@@ -78,6 +95,26 @@ export default function TicketDetailPage() {
 
   return (
     <div className={styles.pageContainer} aria-label="Ticket Details">
+      {activeToast?.message && (
+        <div
+          className={`${styles.toastBanner} ${activeToast.type === 'error' ? styles.toastBannerError : styles.toastBannerSuccess}`}
+          role="status"
+        >
+          <Icon name={activeToast.type === 'error' ? 'alert-circle' : 'check-circle'} size={16} />
+          <span>{activeToast.message}</span>
+          <button
+            type="button"
+            className={styles.toastCloseBtn}
+            onClick={() => {
+              setDismissedToastMsg(activeToast.message);
+              navigate(location.pathname + location.search, { replace: true, state: null });
+            }}
+            aria-label="Dismiss notification"
+          >
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      )}
       {/* Top Header */}
       <div className={styles.topHeader}>
         <div className={styles.headerLeft}>

@@ -7,6 +7,7 @@ import {
   getSectionForPath,
 } from '../../config/sections';
 import AccessDenied from '../AccessDenied/AccessDenied';
+import Spinner from '../feedback/Spinner/Spinner';
 
 /**
  * RoleGuard — permission and section-aware route gate.
@@ -24,9 +25,13 @@ export default function RoleGuard({ feature, permission, route, children }) {
   const { role, user, isLoading } = useAuth();
   const location = useLocation();
 
-  // Polished skeleton/blank while initial session restores so nothing flashes
+  // Polished skeleton while initial session restores so nothing flashes
   if (isLoading) {
-    return null;
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 24px' }} aria-busy="true">
+        <Spinner size="md" label="Checking permissions..." />
+      </div>
+    );
   }
 
   const actor = user || role;

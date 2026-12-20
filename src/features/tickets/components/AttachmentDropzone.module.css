@@ -141,3 +141,25 @@
   text-decoration: underline;
   color: #DC2626;
 }
+
+.errorText {
+  font-size: 12px;
+  color: #EF4444;
+  margin-top: 2px;
+}
+
+@media (max-width: 480px) {
+  .dropzone {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+
+  .fileItem {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .fileName {
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,27 +1,31 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../../../components/Icon/Icon';
 import { validateAttachment, formatFileSize } from '../utils/ticketValidators';
 import styles from './AttachmentDropzone.module.css';
 
 export default function AttachmentDropzone({ attachments = [], onChange, isEditMode = false }) {
   const fileInputRef = useRef(null);
+  const [fileError, setFileError] = useState('');
 
   const handleFiles = (files) => {
     const newAttachments = [...attachments];
+    const errors = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const validation = validateAttachment(file);
       if (validation.valid) {
         newAttachments.push({
+          file,
           name: file.name,
           size: file.size,
           type: file.type,
           lastModified: file.lastModified,
         });
       } else {
-        alert(validation.error);
+        errors.push(`${file.name}: ${validation.error}`);
       }
     }
+    setFileError(errors.join(' '));
     onChange(newAttachments);
   };
 
@@ -38,6 +42,7 @@ export default function AttachmentDropzone({ attachments = [], onChange, isEditM
 
   const handleRemove = (index) => {
     const updated = attachments.filter((_, idx) => idx !== index);
+    setFileError('');
     onChange(updated);
   };
 
@@ -75,9 +80,20 @@ export default function AttachmentDropzone({ attachments = [], onChange, isEditM
           multiple
           className={styles.hiddenInput}
           accept=".pdf,.jpg,.jpeg,.png"
-          onChange={(e) => handleFiles(e.target.files)}
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) {
+              handleFiles(e.target.files);
+            }
+            e.target.value = '';
+          }}
         />
       </div>
+
+      {fileError && (
+        <span className={styles.errorText} role="alert">
+          {fileError}
+        </span>
+      )}
 
       {/* Existing / uploaded file chips */}
       {attachments.length > 0 && (

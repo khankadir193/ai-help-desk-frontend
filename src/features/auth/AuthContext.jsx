@@ -136,7 +136,7 @@ export default function AuthProvider({ children }) {
     }
   }, [logoutMutation]);
 
-  // Listen to session expiry and permission-denied events dispatched by Axios interceptor
+  // Listen to session expiry, permission-denied, and window focus events
   useEffect(() => {
     const handleSessionExpired = () => {
       queryClient.setQueryData(AUTH_QUERY_KEY, null);
@@ -147,11 +147,22 @@ export default function AuthProvider({ children }) {
       queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
     };
 
+    let lastFocusRefreshAt = 0;
+    const handleWindowFocus = () => {
+      if (!queryClient.getQueryData(AUTH_QUERY_KEY)) return;
+      const now = Date.now();
+      if (now - lastFocusRefreshAt < 2000) return;
+      lastFocusRefreshAt = now;
+      queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+    };
+
     window.addEventListener('auth:session-expired', handleSessionExpired);
     window.addEventListener('auth:permission-denied', handlePermissionDenied);
+    window.addEventListener('focus', handleWindowFocus);
     return () => {
       window.removeEventListener('auth:session-expired', handleSessionExpired);
       window.removeEventListener('auth:permission-denied', handlePermissionDenied);
+      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [queryClient]);
 

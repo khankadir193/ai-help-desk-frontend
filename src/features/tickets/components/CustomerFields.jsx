@@ -14,15 +14,23 @@ export default function CustomerFields({
 }) {
   const [searchResults, setSearchResults] = useState([]);
   const [isDismissed, setIsDismissed] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
   const dropdownRef = useRef(null);
+  const suppressNextSearchRef = useRef(false);
 
   const emailValid = Boolean(customerEmail && isValidEmail(customerEmail));
+  const showEmailError =
+    !disabled && emailTouched && customerEmail.trim().length > 0 && !emailValid;
   const hasMinLength = Boolean(customerName && customerName.trim().length >= 2);
   const showDropdown = !disabled && !isEditMode && !isDismissed && hasMinLength && searchResults.length > 0;
 
   // Search customers on typing
   useEffect(() => {
     if (disabled || isEditMode || !hasMinLength) {
+      return;
+    }
+    if (suppressNextSearchRef.current) {
+      suppressNextSearchRef.current = false;
       return;
     }
 
@@ -46,7 +54,9 @@ export default function CustomerFields({
   }, [customerName, disabled, isEditMode, hasMinLength]);
 
   const handleSelectCustomer = (cust) => {
+    suppressNextSearchRef.current = true;
     setIsDismissed(true);
+    setSearchResults([]);
     onChange({
       customerName: cust.name,
       customerEmail: cust.email,
@@ -121,8 +131,9 @@ export default function CustomerFields({
           disabled={disabled}
           placeholder="customer@example.com"
           onChange={(e) =>
-            onChange({ customerName, customerEmail: e.target.value })
+            onChange({ customerName, customerEmail: e.target.value, customerId: null })
           }
+          onBlur={() => setEmailTouched(true)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.preventDefault();
           }}
@@ -131,8 +142,10 @@ export default function CustomerFields({
         <span className={`${styles.subtext} ${emailValid ? styles.validText : ''}`}>
           {emailValid ? '✓ Valid email address' : 'Used for ticket updates and replies.'}
         </span>
-        {fieldErrors.customer_email && (
-          <span className={styles.fieldErrorText}>{fieldErrors.customer_email}</span>
+        {(fieldErrors.customer_email || (showEmailError && 'Please enter a valid email address.')) && (
+          <span className={styles.fieldErrorText}>
+            {fieldErrors.customer_email || 'Please enter a valid email address.'}
+          </span>
         )}
       </div>
     </div>

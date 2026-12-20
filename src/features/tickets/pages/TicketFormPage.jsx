@@ -1,8 +1,12 @@
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { can, canCreateTickets } from '../../../lib/accessControl';
+import { useCan } from '../../../hooks/useCan';
+import { can } from '../../../lib/accessControl';
 import { useTicket, useCreateTicket, useUpdateTicket } from '../hooks/useTickets';
 import ticketService from '../services/ticketService';
+import { finalizeTicketCreation } from '../utils/postCreateTicket';
 import { formatTicketId, formatShortDate } from '../utils/ticketFormatters';
 import TicketForm from '../components/TicketForm';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
@@ -12,14 +16,35 @@ import styles from './TicketFormPage.module.css';
 export default function TicketFormPage({ mode = 'create' }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { role, user } = useAuth();
+  const queryClient = useQueryClient();
+  const { role, user, isLoading: isAuthLoading } = useAuth();
+  const canCreate = useCan('ticket_creation');
   const isEditMode = mode === 'edit';
+  const [isDirty, setIsDirty] = useState(false);
 
   const { data: ticket, isLoading, isError, error } = useTicket(isEditMode ? id : null);
   const createMutation = useCreateTicket();
   const updateMutation = useUpdateTicket();
 
-  if (!isEditMode && !canCreateTickets(user)) {
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  if (isAuthLoading) {
+    return (
+      <div className={styles.loadingContainer}>
+        <Spinner size="lg" label="Checking permissions..." />
+      </div>
+    );
+  }
+
+  if (!isEditMode && (!user || !canCreate)) {
     return (
       <AccessDenied
         featureName="ticket creation"
@@ -88,23 +113,22 @@ export default function TicketFormPage({ mode = 'create' }) {
       navigate(`/tickets/${id}`);
     } else {
       const created = await createMutation.mutateAsync(formData);
-      const newId = created?.id || created?.data?.id || created?.data?.ticket?.id;
-      if (newId && can(user || role, 'assign_reassign_tickets') && meta.assignedAgentId) {
-        try {
-          await ticketService.updateTicketAssignment(newId, meta.assignedAgentId);
-        } catch (err) {
-          console.error('Failed to assign agent on creation:', err);
-        }
-      }
-      if (newId) {
-        navigate(`/tickets/${newId}`);
-      } else {
-        navigate('/tickets');
-      }
+      const { destination, toast } = await finalizeTicketCreation({
+        created,
+        meta,
+        user,
+        queryClient,
+      });
+      setIsDirty(false);
+      navigate(destination, { state: { toast } });
     }
   };
 
   const handleCancel = () => {
+    if (isDirty) {
+      const confirmDiscard = window.confirm('Discard unsaved changes? Your changes will be lost.');
+      if (!confirmDiscard) return;
+    }
     if (isEditMode) {
       navigate(`/tickets/${id}`);
     } else {
@@ -142,6 +166,7 @@ export default function TicketFormPage({ mode = 'create' }) {
         onSubmit={handleSubmit}
         onCancel={handleCancel}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
+        onDirtyChange={setIsDirty}
       />
     </div>
   );

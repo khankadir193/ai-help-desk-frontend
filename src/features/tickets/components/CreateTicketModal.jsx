@@ -1,19 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import Modal from '../../../components/ui/Modal/Modal';
 import TicketForm from './TicketForm';
+import Spinner from '../../../components/feedback/Spinner/Spinner';
 import { useCreateTicket } from '../hooks/useTickets';
-import ticketService from '../services/ticketService';
+import { finalizeTicketCreation } from '../utils/postCreateTicket';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { can } from '../../../lib/accessControl';
+import { useCan } from '../../../hooks/useCan';
 
 export default function CreateTicketModal({ isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const canCreate = useCan('ticket_creation');
   const createMutation = useCreateTicket();
   const [isDirty, setIsDirty] = useState(false);
 
-  if (!isOpen || !can(user, 'ticket_creation')) return null;
+  if (!isOpen) return null;
+  if (!isAuthLoading && (!user || !canCreate)) return null;
 
   const handleRequestClose = () => {
     if (isDirty) {
@@ -25,21 +30,15 @@ export default function CreateTicketModal({ isOpen, onClose, onSuccess }) {
 
   const handleSubmit = async (formData, meta = {}) => {
     const created = await createMutation.mutateAsync(formData);
-    const newId = created?.id || created?.data?.id || created?.data?.ticket?.id;
-    if (newId && can(user, 'assign_reassign_tickets') && meta.assignedAgentId) {
-      try {
-        await ticketService.updateTicketAssignment(newId, meta.assignedAgentId);
-      } catch (err) {
-        console.error('Failed to assign agent on creation:', err);
-      }
-    }
-    if (onSuccess) onSuccess('Ticket created successfully.');
+    const { destination, toast } = await finalizeTicketCreation({
+      created,
+      meta,
+      user,
+      queryClient,
+    });
+    if (onSuccess) onSuccess(toast.message, toast.type);
     onClose();
-    if (newId) {
-      navigate(`/tickets/${newId}`);
-    } else {
-      navigate('/tickets');
-    }
+    navigate(destination, { state: { toast } });
   };
 
   return (
@@ -50,13 +49,19 @@ export default function CreateTicketModal({ isOpen, onClose, onSuccess }) {
       description="Log a customer request and route it to the right team. Fields marked * are required."
       size="xl"
     >
-      <TicketForm
-        mode="create"
-        onSubmit={handleSubmit}
-        onCancel={handleRequestClose}
-        isSubmitting={createMutation.isPending}
-        onDirtyChange={setIsDirty}
-      />
+      {isAuthLoading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 16px' }}>
+          <Spinner size="md" label="Loading permissions..." />
+        </div>
+      ) : (
+        <TicketForm
+          mode="create"
+          onSubmit={handleSubmit}
+          onCancel={handleRequestClose}
+          isSubmitting={createMutation.isPending}
+          onDirtyChange={setIsDirty}
+        />
+      )}
     </Modal>
   );
 }

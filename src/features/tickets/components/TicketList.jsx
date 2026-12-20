@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTickets } from '../hooks/useTickets';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { canCreateTickets } from '../../../lib/accessControl';
+import { useCan } from '../../../hooks/useCan';
 import { useCategories } from '../../categories/hooks/useCategories';
 import { TICKET_STATUSES, TICKET_PRIORITIES } from '../services/ticketService';
 import StatusPill from '../../../components/StatusPill/StatusPill';
@@ -55,8 +55,9 @@ const formatDate = (dateStr) => {
 };
 
 export default function TicketList() {
-  const { role, user } = useAuth();
-  const canCreate = canCreateTickets(user);
+  const { role, user, isLoading: isAuthLoading } = useAuth();
+  const hasCreatePermission = useCan('ticket_creation');
+  const canCreate = !isAuthLoading && Boolean(user) && hasCreatePermission;
 
   // Filter state — status, priority, category are enforced server-side
   const [statusFilter, setStatusFilter] = useState('');
@@ -425,12 +426,14 @@ export default function TicketList() {
         )}
       </div>
 
-      {/* Create Ticket Modal (Customer) */}
-      <CreateTicketModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={showToast}
-      />
+      {/* Create Ticket Modal */}
+      {canCreate && isCreateModalOpen && (
+        <CreateTicketModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          onSuccess={showToast}
+        />
+      )}
     </div>
   );
 }

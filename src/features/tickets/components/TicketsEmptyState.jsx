@@ -5,7 +5,7 @@ export default function TicketsEmptyState({
   isFiltered = false,
   onClearFilters,
   onCreateTicket,
-  canCreate = true,
+  canCreate = false,
 }) {
   return (
     <div className="tickets-empty-state">

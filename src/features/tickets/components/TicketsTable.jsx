@@ -34,7 +34,7 @@ export default function TicketsTable({
   isFiltered = false,
   onClearFilters,
   onCreateTicket,
-  canCreate = true,
+  canCreate = false,
   isStaff = true,
   sort = 'updated_at',
   order = 'desc',

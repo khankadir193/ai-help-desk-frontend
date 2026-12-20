@@ -229,6 +229,15 @@
   transform: scale(0.97);
 }
 
+.topbar__btn-new-ticket-skeleton {
+  width: 96px;
+  height: 36px;
+  border-radius: var(--radius-button);
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  display: inline-block;
+}
+
 .topbar__notif-wrapper {
   position: relative;
 }
