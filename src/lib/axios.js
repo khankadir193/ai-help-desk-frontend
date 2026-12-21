@@ -4,7 +4,8 @@ import { getErrorMessage } from '../utils/errorHandler';
 // Single source of truth for the API origin. Strip trailing slashes so a
 // value like ".../api/v1/" cannot produce double slashes in request URLs.
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1'
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? 'http://localhost:3000/api/v1' : '')
 ).replace(/\/+$/, '');
 
 const SAFE_METHODS = new Set(['get', 'head', 'options']);

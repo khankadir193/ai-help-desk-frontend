@@ -58,8 +58,12 @@ export const getErrorMessage = (error) => {
         return 'Too many requests from this IP, please try again after 15 minutes.';
       case 500:
         return 'Internal server error. Our team has been notified.';
+      case 502:
+      case 503:
+      case 504:
+        return 'The service is temporarily unavailable. Please try again in a moment.';
       default:
-        return `Request failed with status code ${error.response.status}.`;
+        return 'Something went wrong. Please try again.';
     }
   }
 
