@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   useAiSummary,
   useGenerateSummary,
@@ -19,12 +19,14 @@ export default function AiAssistancePanel({ ticket }) {
 
   const generateSummaryMutation = useGenerateSummary();
   const classifyMutation = useClassifyTicket();
+  const autoRequestedTicket = useRef(null);
 
   const isGenerating = generateSummaryMutation.isPending || classifyMutation.isPending;
 
   // Auto-generate summary if not available
   useEffect(() => {
-    if (ticketId && !summaryData && !generateSummaryMutation.isPending && !generateSummaryMutation.isSuccess) {
+    if (ticketId && autoRequestedTicket.current !== ticketId && !summaryData && !generateSummaryMutation.isPending && !generateSummaryMutation.isSuccess) {
+      autoRequestedTicket.current = ticketId;
       generateSummaryMutation.mutate({ id: ticketId });
     }
   }, [ticketId]); // eslint-disable-line react-hooks/exhaustive-deps

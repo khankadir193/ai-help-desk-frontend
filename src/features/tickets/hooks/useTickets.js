@@ -259,10 +259,11 @@ export const AI_PRIORITY_KEY = (id) => ['tickets', String(id), 'ai', 'priority']
 export const AI_REPLY_DRAFT_KEY = (id) => ['tickets', String(id), 'ai', 'reply-draft'];
 export const AI_SUMMARY_KEY = (id) => ['tickets', String(id), 'ai', 'summary'];
 
-export function useAiStatus() {
+export function useAiStatus({ enabled = true } = {}) {
   return useQuery({
     queryKey: ['tickets', 'ai', 'status'],
     queryFn: ({ signal }) => ticketService.getAiStatus({ signal }),
+    enabled,
     staleTime: 60 * 1000,
     retry: false,
   });

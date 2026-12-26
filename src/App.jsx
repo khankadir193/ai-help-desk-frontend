@@ -137,7 +137,14 @@ export default function App() {
               </RoleGuard>
             }
           />
-          <Route path="/tickets/:id" element={<TicketDetailPage />} />
+          <Route
+            path="/tickets/:id"
+            element={
+              <RoleGuard feature="tickets">
+                <TicketDetailPage />
+              </RoleGuard>
+            }
+          />
           <Route
             path="/ai-assistant"
             element={

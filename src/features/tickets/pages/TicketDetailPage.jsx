@@ -39,10 +39,10 @@ export default function TicketDetailPage() {
   const canViewKb = can(user || role, 'knowledge_base');
 
   const { data: ticket, isLoading, isError, error } = useTicket(id);
-  const { data: aiStatus } = useAiStatus();
+  const ticketPermissions = useTicketPermissions(ticket);
+  const { data: aiStatus } = useAiStatus({ enabled: Boolean(ticket && ticketPermissions.canViewAi) });
   const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
   const isReplyDraftEnabled = isAiEnabled && aiStatus?.draft_mode !== 'OFF';
-  const ticketPermissions = useTicketPermissions(ticket);
   const [draftToUse, setDraftToUse] = useState('');
   const [dismissedToastMsg, setDismissedToastMsg] = useState('');
   const incomingToast = location.state?.toast;

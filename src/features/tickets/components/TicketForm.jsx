@@ -29,6 +29,7 @@ export default function TicketForm({
   const canAssign = !isCustomer && can(user || role, 'assign_reassign_tickets');
   const canUpdateStatus = !isCustomer && can(user || role, 'update_status');
   const isEditMode = mode === 'edit';
+  const canEditRequest = !isEditMode || role !== 'AGENT';
 
   const firstInputRef = useRef(null);
   const subjectInputRef = useRef(null);
@@ -44,8 +45,8 @@ export default function TicketForm({
   }, [agents, canAssign]);
 
   // Form State
-  const initialCustomerName = initialData?.customer_name || (isCustomer ? user?.name : '') || '';
-  const initialCustomerEmail = initialData?.customer_email || (isCustomer ? user?.email : '') || '';
+  const initialCustomerName = initialData?.customer?.name || initialData?.customer_name || (isCustomer ? user?.name : '') || '';
+  const initialCustomerEmail = initialData?.customer?.email || initialData?.customer_email || (isCustomer ? user?.email : '') || '';
   const initialCustomerId = initialData?.customer_id || (isCustomer ? user?.id : null);
   const initialTitle = initialData?.title || '';
   const initialDescription = initialData?.description || '';
@@ -247,6 +248,7 @@ export default function TicketForm({
           />
 
           {/* Subject */}
+          {canEditRequest ? (
           <div className={styles.fieldCol}>
             <label htmlFor="subject-input" className={styles.label}>
               Subject <span className={styles.required}>*</span>
@@ -274,8 +276,15 @@ export default function TicketForm({
               <span className={styles.fieldErrorText}>{fieldErrors.title}</span>
             )}
           </div>
+          ) : (
+            <div className={styles.fieldCol}>
+              <span className={styles.label}>Subject</span>
+              <div className={styles.subtext}>{title}</div>
+            </div>
+          )}
 
           {/* Description */}
+          {canEditRequest ? (
           <div className={styles.fieldCol}>
             <label htmlFor="description-input" className={styles.label}>
               Description <span className={styles.required}>*</span>
@@ -298,6 +307,12 @@ export default function TicketForm({
               <span className={styles.fieldErrorText}>{fieldErrors.description}</span>
             )}
           </div>
+          ) : (
+            <div className={styles.fieldCol}>
+              <span className={styles.label}>Description</span>
+              <div className={styles.subtext}>{description}</div>
+            </div>
+          )}
 
           {/* Attachments (uploaded after ticket creation) */}
           {!isEditMode && (

@@ -16,7 +16,7 @@ export const PROTECTED_ADMIN_PERMISSIONS = [
 ];
 
 export const DEFAULT_PERMISSIONS = {
-  create_tickets: { ADMIN: 'Not allowed', AGENT: 'Allowed', CUSTOMER: 'Allowed' },
+  create_tickets: { ADMIN: 'Not allowed', AGENT: 'Not allowed', CUSTOMER: 'Allowed' },
   view_tickets: { ADMIN: 'All tickets', AGENT: 'Assigned tickets', CUSTOMER: 'Own tickets' },
   reply_tickets: { ADMIN: 'All tickets', AGENT: 'Assigned tickets', CUSTOMER: 'Own tickets' },
   internal_notes: { ADMIN: 'Allowed', AGENT: 'Allowed', CUSTOMER: 'Not allowed' },

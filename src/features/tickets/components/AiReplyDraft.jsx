@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAiReplyDraft, useGenerateReplyDraft } from '../hooks/useTickets';
 import Icon from '../../../components/Icon/Icon';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
@@ -8,12 +8,14 @@ export default function AiReplyDraft({ ticket, onUseDraft }) {
   const ticketId = ticket?.id;
   const { data: draftData } = useAiReplyDraft(ticketId);
   const generateDraftMutation = useGenerateReplyDraft();
+  const autoRequestedTicket = useRef(null);
 
   const [copied, setCopied] = useState(false);
 
   // Auto-generate draft on first load if not present
   useEffect(() => {
-    if (ticketId && !draftData && !generateDraftMutation.isPending && !generateDraftMutation.isSuccess) {
+    if (ticketId && autoRequestedTicket.current !== ticketId && !draftData && !generateDraftMutation.isPending && !generateDraftMutation.isSuccess) {
+      autoRequestedTicket.current = ticketId;
       generateDraftMutation.mutate({ id: ticketId });
     }
   }, [ticketId]); // eslint-disable-line react-hooks/exhaustive-deps

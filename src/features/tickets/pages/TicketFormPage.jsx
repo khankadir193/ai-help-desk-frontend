@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useCan } from '../../../hooks/useCan';
 import { can } from '../../../lib/accessControl';
-import { useTicket, useCreateTicket, useUpdateTicket } from '../hooks/useTickets';
+import { useTicket, useCreateTicket, useUpdateTicket, TICKET_QUERY_KEYS } from '../hooks/useTickets';
 import ticketService from '../services/ticketService';
 import { finalizeTicketCreation } from '../utils/postCreateTicket';
 import { formatTicketId, formatShortDate } from '../utils/ticketFormatters';
@@ -21,6 +21,7 @@ export default function TicketFormPage({ mode = 'create' }) {
   const canCreate = useCan('ticket_creation');
   const isEditMode = mode === 'edit';
   const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const { data: ticket, isLoading, isError, error } = useTicket(isEditMode ? id : null);
   const createMutation = useCreateTicket();
@@ -95,32 +96,61 @@ export default function TicketFormPage({ mode = 'create' }) {
   const createdDate = ticket ? formatShortDate(ticket.created_at) : '';
 
   const handleSubmit = async (formData, meta = {}) => {
-    if (isEditMode) {
-      const updatePayload = {
-        title: formData.title,
-        description: formData.description,
-        category_id: formData.category_id,
-        priority: formData.priority,
-      };
-      await updateMutation.mutateAsync({ id, data: updatePayload });
+    setIsSaving(true);
+    try {
+      if (isEditMode) {
+        const updatePayload = {
+          ...(role !== 'AGENT' && {
+            title: formData.title,
+            description: formData.description,
+          }),
+          category_id: formData.category_id,
+          priority: formData.priority,
+        };
+        let latestTicket = await updateMutation.mutateAsync({ id, data: updatePayload });
+        let statusOrAssignmentChanged = false;
 
-      if (can(user || role, 'update_status') && meta.status && meta.status !== ticket?.status) {
-        await ticketService.updateTicketStatus(id, meta.status);
+        if (can(user || role, 'update_status') && meta.status && meta.status !== ticket?.status) {
+          latestTicket = await ticketService.updateTicketStatus(id, meta.status);
+          statusOrAssignmentChanged = true;
+        }
+        if (
+          can(user || role, 'assign_reassign_tickets') &&
+          meta.assignedAgentId !== undefined &&
+          meta.assignedAgentId !== (ticket?.assigned_agent_id ?? null)
+        ) {
+          latestTicket = await ticketService.updateTicketAssignment(id, meta.assignedAgentId);
+          statusOrAssignmentChanged = true;
+        }
+
+        if (statusOrAssignmentChanged) {
+          if (latestTicket?.id) {
+            queryClient.setQueryData(TICKET_QUERY_KEYS.detail(id), latestTicket);
+          }
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.detail(id) }),
+            queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.lists() }),
+            queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.historyList(id) }),
+            queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.agents() }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+          ]);
+        }
+
+        setIsDirty(false);
+        navigate(`/tickets/${id}`);
+      } else {
+        const created = await createMutation.mutateAsync(formData);
+        const { destination, toast } = await finalizeTicketCreation({
+          created,
+          meta,
+          user,
+          queryClient,
+        });
+        setIsDirty(false);
+        navigate(destination, { state: { toast } });
       }
-      if (can(user || role, 'assign_reassign_tickets') && meta.assignedAgentId !== undefined && meta.assignedAgentId !== (ticket?.assigned_agent_id ?? null)) {
-        await ticketService.updateTicketAssignment(id, meta.assignedAgentId);
-      }
-      navigate(`/tickets/${id}`);
-    } else {
-      const created = await createMutation.mutateAsync(formData);
-      const { destination, toast } = await finalizeTicketCreation({
-        created,
-        meta,
-        user,
-        queryClient,
-      });
-      setIsDirty(false);
-      navigate(destination, { state: { toast } });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -165,7 +195,7 @@ export default function TicketFormPage({ mode = 'create' }) {
         initialData={isEditMode ? ticket : null}
         onSubmit={handleSubmit}
         onCancel={handleCancel}
-        isSubmitting={createMutation.isPending || updateMutation.isPending}
+        isSubmitting={isSaving || createMutation.isPending || updateMutation.isPending}
         onDirtyChange={setIsDirty}
       />
     </div>
