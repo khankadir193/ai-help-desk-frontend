@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAiReplyDraft, useGenerateReplyDraft } from '../hooks/useTickets';
 import Icon from '../../../components/Icon/Icon';
 import Spinner from '../../../components/feedback/Spinner/Spinner';
+import { getReplyDraftPresentation } from '../utils/replyDraftPresentation';
 import styles from './AiReplyDraft.module.css';
 
 export default function AiReplyDraft({ ticket, onUseDraft }) {
@@ -21,9 +22,7 @@ export default function AiReplyDraft({ ticket, onUseDraft }) {
   }, [ticketId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPending = generateDraftMutation.isPending;
-  const draftText =
-    draftData?.result?.draft ||
-    `Hi ${ticket?.customer_name ? ticket.customer_name.split(' ')[0] : 'there'}, thanks for reaching out. We are reviewing your request regarding "${ticket?.title || 'your issue'}" and will follow up shortly with resolution steps.`;
+  const { draftText, badge, disclaimer, errorMessage } = getReplyDraftPresentation(draftData, generateDraftMutation);
 
   const handleCopy = async () => {
     try {
@@ -46,7 +45,7 @@ export default function AiReplyDraft({ ticket, onUseDraft }) {
           <Icon name="sparkle" size={15} className={styles.sparkleIcon} />
           <h3 className={styles.title}>AI reply draft</h3>
         </div>
-        <span className={styles.aiBadge}>AI-generated</span>
+        <span className={styles.aiBadge}>{badge}</span>
       </div>
 
       <div className={styles.draftBox}>
@@ -60,8 +59,9 @@ export default function AiReplyDraft({ ticket, onUseDraft }) {
         )}
       </div>
 
+      {errorMessage && <p className={styles.disclaimer} role="status">{errorMessage}</p>}
       <p className={styles.disclaimer}>
-        AI-generated · Verify billing facts before sending. Never auto-sent.
+        {disclaimer}
       </p>
 
       <div className={styles.actionsRow}>

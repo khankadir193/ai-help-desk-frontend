@@ -1,4 +1,5 @@
 import styles from './TicketInfoCard.module.css';
+import { getTicketInfoNames } from '../utils/ticketInfoNames.js';
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '—';
@@ -15,8 +16,7 @@ function formatDateTime(dateStr) {
 export default function TicketInfoCard({ ticket, isStaff = true }) {
   if (!ticket) return null;
 
-  const agentName = ticket.assigned_agent_name || null;
-  const categoryName = ticket.category_name || 'General';
+  const { agentName, categoryName } = getTicketInfoNames(ticket);
   const channel = ticket.source || 'Email';
   const tags = Array.isArray(ticket.tags) ? ticket.tags : [];
   const lastUpdated = formatDateTime(ticket.updated_at || ticket.created_at);

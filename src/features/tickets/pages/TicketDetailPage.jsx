@@ -6,6 +6,7 @@ import { useTicketPermissions } from '../hooks/useTicketPermissions';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { can } from '../../../lib/accessControl';
 import { formatTicketId } from '../utils/ticketFormatters';
+import { isAiEnabledForTicket } from '../utils/aiAvailability';
 import TicketContextCard from '../components/TicketContextCard';
 import AiAssistancePanel from '../components/AiAssistancePanel';
 import AiReplyDraft from '../components/AiReplyDraft';
@@ -41,7 +42,7 @@ export default function TicketDetailPage() {
   const { data: ticket, isLoading, isError, error } = useTicket(id);
   const ticketPermissions = useTicketPermissions(ticket);
   const { data: aiStatus } = useAiStatus({ enabled: Boolean(ticket && ticketPermissions.canViewAi) });
-  const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
+  const isAiEnabled = isAiEnabledForTicket(aiStatus);
   const isReplyDraftEnabled = isAiEnabled && aiStatus?.draft_mode !== 'OFF';
   const [draftToUse, setDraftToUse] = useState('');
   const [dismissedToastMsg, setDismissedToastMsg] = useState('');
