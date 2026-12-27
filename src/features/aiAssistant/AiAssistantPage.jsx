@@ -28,6 +28,7 @@ import Icon from '../../components/Icon/Icon';
 import Spinner from '../../components/feedback/Spinner/Spinner';
 import AccessDenied from '../../components/AccessDenied/AccessDenied';
 import { getErrorMessage } from '../../utils/errorHandler';
+import { isAiEnabledForTicket } from '../tickets/utils/aiAvailability';
 import AiComposer from './components/AiComposer';
 import TicketPicker from './components/TicketPicker';
 import Toast from './components/Toast';
@@ -88,7 +89,7 @@ export default function AiAssistantPage() {
   const queryClient = useQueryClient();
   const { role, user } = useAuth();
   const { data: aiStatus } = useAiStatus();
-  const isAiEnabled = aiStatus ? aiStatus.ai_enabled !== false : true;
+  const isAiEnabled = isAiEnabledForTicket(aiStatus);
   const canUseAi = can(user || role, 'ai_tools') && isAiEnabled;
   const canViewInternalNotes = role !== 'CUSTOMER' && hasPermission(user || role, 'internal_notes');
 
@@ -385,6 +386,14 @@ export default function AiAssistantPage() {
   };
 
   // 1. Permission / Workspace AI Toggle Checks
+  if (!aiStatus) {
+    return (
+      <main className={styles.page} aria-label="AI Assistant">
+        <Spinner size="lg" label="Loading AI settings..." />
+      </main>
+    );
+  }
+
   if (!isAiEnabled) {
     return (
       <main className={styles.page} aria-label="AI Assistant">
@@ -971,11 +980,17 @@ export default function AiAssistantPage() {
                   </div>
                 )}
                 <div className={styles.insightItemLine}>
-                  Category: {suggestedCategory}
+                  {classificationData?.result ? 'Suggested category' : 'Current category'}: {suggestedCategory}
                 </div>
+                {classifyMutation.isError && (
+                  <p className={styles.insightNote} role="alert">Classification: {getErrorMessage(classifyMutation.error)}</p>
+                )}
                 <div className={styles.insightItemLine}>
-                  Priority: {suggestedPriority === 'URGENT' ? 'Urgent' : suggestedPriority}
+                  {priorityData?.result ? 'Suggested priority' : 'Current priority'}: {suggestedPriority === 'URGENT' ? 'Urgent' : suggestedPriority}
                 </div>
+                {priorityMutation.isError && (
+                  <p className={styles.insightNote} role="alert">Priority suggestion: {getErrorMessage(priorityMutation.error)}</p>
+                )}
                 <p className={styles.insightNote}>
                   Advisory only · No ticket fields changed automatically.
                 </p>
