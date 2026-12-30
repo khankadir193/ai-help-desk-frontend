@@ -29,6 +29,7 @@ export default function AiComposer({
   const [isReviewed, setIsReviewed] = useState(false);
   const tabReplyRef = useRef(null);
   const tabNoteRef = useRef(null);
+  const submittingRef = useRef(false);
 
   if (!canReply && !canNote) {
     return null;
@@ -59,12 +60,17 @@ export default function AiComposer({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!canSubmit || isSending) return;
+    if (submittingRef.current || !canSubmit || isSending) return;
 
-    const isInternal = effectiveTab === 'note';
-    const success = await onSendReply(composerText.trim(), isInternal, isReviewed);
-    if (success) {
-      setIsReviewed(false);
+    submittingRef.current = true;
+    try {
+      const isInternal = effectiveTab === 'note';
+      const success = await onSendReply(composerText.trim(), isInternal, isReviewed);
+      if (success) {
+        setIsReviewed(false);
+      }
+    } finally {
+      submittingRef.current = false;
     }
   };
 

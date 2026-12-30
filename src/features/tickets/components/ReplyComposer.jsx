@@ -19,6 +19,7 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
   const [errorText, setErrorText] = useState('');
 
   const textareaRef = useRef(null);
+  const submittingRef = useRef(false);
   const addCommentMutation = useAddComment();
 
   const [prevDraftText, setPrevDraftText] = useState(draftText);
@@ -65,6 +66,8 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || isPending) return;
+
     const trimmed = message.trim();
     if (!trimmed) {
       setErrorText('Please enter a message before sending.');
@@ -76,6 +79,7 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
       return;
     }
 
+    submittingRef.current = true;
     try {
       await addCommentMutation.mutateAsync({
         ticketId: ticket.id,
@@ -91,7 +95,9 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
         textareaRef.current.style.height = 'auto';
       }
     } catch (err) {
-      setErrorText(err?.response?.data?.message || err?.message || 'Failed to send comment.');
+      setErrorText(err?.userMessage || err?.response?.data?.message || err?.message || 'Failed to send comment.');
+    } finally {
+      submittingRef.current = false;
     }
   };
 
