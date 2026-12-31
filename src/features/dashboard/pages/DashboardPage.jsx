@@ -114,17 +114,33 @@ export default function DashboardPage() {
 
   const greetingTitle = getGreeting(user?.name);
 
-  // Priority donut segments derived from real counts
-  const priorityItems = useMemo(
-    () =>
-      PRIORITY_ITEMS.map((item) => {
-        const count = dashboard?.priority_counts?.[item.key] ?? 0;
-        const total = dashboard?.total_tickets ?? 0;
-        const share = total > 0 ? `${Math.round((count / total) * 100)}%` : '0%';
-        return { id: item.key.toLowerCase(), label: item.label, count, color: item.color, percentage: share };
-      }),
-    [dashboard],
-  );
+  // Priority donut segments derived from real counts (largest-remainder rounding -> always sums to 100%)
+  const priorityItems = useMemo(() => {
+    const counts = PRIORITY_ITEMS.map((item) => dashboard?.priority_counts?.[item.key] ?? 0);
+    const total = dashboard?.total_tickets ?? 0;
+    let rounded = counts.map(() => 0);
+
+    if (total > 0) {
+      const exact = counts.map((c) => (c / total) * 100);
+      rounded = exact.map((v) => Math.floor(v));
+      let remainder = 100 - rounded.reduce((sum, v) => sum + v, 0);
+      const indicesByFraction = exact
+        .map((v, idx) => ({ idx, frac: v - Math.floor(v) }))
+        .sort((a, b) => b.frac - a.frac);
+      for (let i = 0; i < indicesByFraction.length && remainder > 0; i += 1) {
+        rounded[indicesByFraction[i].idx] += 1;
+        remainder -= 1;
+      }
+    }
+
+    return PRIORITY_ITEMS.map((item, idx) => ({
+      id: item.key.toLowerCase(),
+      label: item.label,
+      count: counts[idx],
+      color: item.color,
+      percentage: `${rounded[idx]}%`,
+    }));
+  }, [dashboard]);
 
   // Real seven-day (or date-ranged) created/resolved series from the backend
   const volumeRows = useMemo(

@@ -30,7 +30,8 @@
 
 /* Single-card rows (non-admin: recent tickets without the team table)
    span the full dashboard width instead of leaving an empty column. */
-.singleColumn {
+.singleColumn,
+.singleColumn:global(.dashboard-grid-row) {
   grid-template-columns: 1fr;
 }
 
