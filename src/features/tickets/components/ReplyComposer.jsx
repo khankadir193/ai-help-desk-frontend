@@ -152,17 +152,21 @@ export default function ReplyComposer({ ticket, draftText = '', onDraftCleared }
           placeholder={
             isInternal
               ? 'Add an internal note only visible to team members...'
-              : 'Write a public reply to the customer...'
+              : isStaff
+              ? 'Write a public reply to the customer...'
+              : 'Write a reply to the support team...'
           }
         />
 
         <div className={styles.contextLine}>
           {isInternal ? (
             <span className={styles.noteContext}>Private note · visible to support team only</span>
-          ) : (
+          ) : isStaff ? (
             <span className={styles.replyContext}>
-              To: {ticket?.customer_email || 'customer'} · Public reply
+              To: {ticket?.customer?.email || ticket?.customer_email || 'customer'} · Public reply
             </span>
+          ) : (
+            <span className={styles.replyContext}>Reply to support team</span>
           )}
         </div>
 

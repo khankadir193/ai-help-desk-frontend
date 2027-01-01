@@ -6,8 +6,8 @@ import styles from './CustomerCard.module.css';
 export default function CustomerCard({ ticket }) {
   if (!ticket) return null;
 
-  const customerName = ticket.customer_name || 'Customer';
-  const customerEmail = ticket.customer_email || 'customer@example.com';
+  const customerName = ticket.customer?.name || ticket.customer_name || 'Customer';
+  const customerEmail = ticket.customer?.email || ticket.customer_email || '';
   const initials = formatInitials(customerName);
 
   return (
@@ -19,19 +19,16 @@ export default function CustomerCard({ ticket }) {
         <span className={styles.customerName}>{customerName}</span>
       </div>
 
-      <p className={styles.customerEmail}>{customerEmail}</p>
+      {customerEmail && <p className={styles.customerEmail}>{customerEmail}</p>}
 
-      <div className={styles.planSection}>
-        <span className={styles.planLabel}>Plan</span>
-        <span className={styles.planValue}>Pro · Monthly</span>
-      </div>
-
-      <Link
-        to={`/tickets?q=${encodeURIComponent(customerEmail)}`}
-        className={styles.previousTicketsLink}
-      >
-        View previous tickets →
-      </Link>
+      {customerEmail && (
+        <Link
+          to={`/tickets?q=${encodeURIComponent(customerEmail)}`}
+          className={styles.previousTicketsLink}
+        >
+          View previous tickets →
+        </Link>
+      )}
     </div>
   );
 }

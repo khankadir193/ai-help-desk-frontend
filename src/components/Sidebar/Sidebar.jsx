@@ -128,7 +128,7 @@ export default function Sidebar({
 
                 <ul className="sidebar__list">
                   {section.items.map((item) => {
-                    const badgeValue = item.id === 'tickets' ? (dynamicTicketsCount ?? item.badge) : item.badge;
+                    const badgeValue = item.id === 'tickets' ? dynamicTicketsCount : item.badge;
                     const isItemActive = isSectionActive(item.id, location.pathname);
 
                     return (

@@ -17,12 +17,14 @@ export default function ConversationThread({ ticket, draftText, onDraftCleared }
   const ticketId = ticket?.id;
   const { data: comments = [], isLoading } = useTicketComments(ticketId);
 
+  const customerName = ticket?.customer?.name || ticket?.customer_name || 'Customer';
+
   // Initial message is the ticket's description
   const initialMessage = {
     id: `desc-${ticket?.id}`,
     ticket_id: ticket?.id,
     author: {
-      name: ticket?.customer_name || 'Customer',
+      name: customerName,
       role: 'CUSTOMER',
     },
     message: ticket?.description || '',
@@ -51,7 +53,7 @@ export default function ConversationThread({ ticket, draftText, onDraftCleared }
             key={msg.id || index}
             message={msg}
             isOriginalDescription={index === 0}
-            customerName={ticket?.customer_name}
+            customerName={customerName}
           />
         ))}
 
