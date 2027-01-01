@@ -121,7 +121,9 @@ export default function TicketRow({
 
       {/* Category */}
       <td className="ticket-row__cell ticket-row__cell--category">
-        <span className="ticket-row__category-text">{categoryName}</span>
+        <span className="ticket-row__category-text" title={categoryName}>
+          {categoryName}
+        </span>
       </td>
 
       {/* Created */}

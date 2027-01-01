@@ -45,7 +45,11 @@ export const SECTIONS_CONFIG = {
         path: '/tickets?tab=mine',
         tab: 'mine',
         permission: 'view_tickets',
-        predicate: (user) => getPermissionScope(user, 'view_tickets') !== 'NONE',
+        predicate: (user) => {
+          const scope = getPermissionScope(user, 'view_tickets');
+          if (scope === 'ASSIGNED' || scope === 'OWN') return true;
+          return scope !== 'NONE' && can(user, 'create_tickets');
+        },
       },
       {
         key: 'unassigned',
@@ -53,7 +57,9 @@ export const SECTIONS_CONFIG = {
         path: '/tickets?tab=unassigned',
         tab: 'unassigned',
         permission: 'view_tickets',
-        scope: 'ALL',
+        predicate: (user) =>
+          getPermissionScope(user, 'view_tickets') === 'ALL' &&
+          can(user, 'assign_reassign_tickets'),
       },
     ],
     subRoutes: [

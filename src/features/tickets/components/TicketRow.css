@@ -143,13 +143,19 @@
 }
 
 .ticket-row__cell--category {
-  width: 100px;
+  width: 120px;
+  max-width: 140px;
   white-space: nowrap;
 }
 
 .ticket-row__category-text {
+  display: block;
+  max-width: 140px;
   font-size: 13px;
   color: #475569;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ticket-row__cell--date {
